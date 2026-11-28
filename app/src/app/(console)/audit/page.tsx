@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { WithProgramme } from "@/components/console/shell";
+import { SignedAction } from "@/components/console/signed-action";
 import { AddressLink, Empty, PageHeader, Section, Status, TxLink } from "@/components/rv/primitives";
 import { dateTime } from "@/components/rv/stub";
 import { useChain } from "@/lib/client/chain";
@@ -134,7 +135,7 @@ function Audit({ s }: { s: S }) {
                       <TableCell className="py-3">{r.action}</TableCell>
                       <TableCell className="max-w-[360px] py-3 text-[13px] whitespace-normal text-[var(--ink-soft)]">{r.detail}</TableCell>
                       <TableCell className="py-3">
-                        <Status word={r.ok ? "Approved" : "Rejected"} className={r.ok ? "text-[var(--ink-soft)]" : undefined} />
+                        <Status word={r.ok ? "Accepted" : "Rejected"} />
                       </TableCell>
                       <TableCell className="py-3 pr-5 text-right">
                         <TxLink sig={r.sig} className={r.ok ? "" : "text-[var(--brick)]"}>Tx</TxLink>
@@ -179,16 +180,24 @@ function Team({ s }: { s: S }) {
                 <TableCell className="py-3">{m.party === "admin" ? "Org admin (assigns roles, holds none)" : (m.role ?? "None")}</TableCell>
                 <TableCell className="py-3">{m.party === "admin" ? <Status word="Active" /> : m.role ? <Status word={m.active ? "Active" : "Revoked"} /> : "–"}</TableCell>
                 <TableCell className="py-3 pr-5 text-right">
-                  {m.party !== "admin" && signingAsAdmin && (
-                    <Button
+                  {m.party !== "admin" && signingAsAdmin && m.active && (
+                    <SignedAction
+                      body={{ action: "revokeRole", key: m.party }}
+                      label="Revoke"
                       variant="ghost"
                       size="sm"
-                      disabled={pending !== null}
-                      onClick={() =>
-                        m.active ? act({ action: "revokeRole", key: m.party }) : act({ action: "setRole", key: m.party, role: m.party as Exclude<Staff, "admin"> })
-                      }
-                    >
-                      {m.active ? "Revoke" : `Grant ${STAFF_ROLE[m.party as Exclude<Staff, "admin">]}`}
+                      compact
+                      className="flex justify-end"
+                      confirm={{
+                        title: `Revoke ${PARTY_INFO[m.party].name}'s role?`,
+                        body: `${PARTY_INFO[m.party].name} loses the ${m.role?.toLowerCase()} role on the next transaction. Anything they already planned or approved stays on the record. You can grant the role again later.`,
+                        action: "Revoke role",
+                      }}
+                    />
+                  )}
+                  {m.party !== "admin" && signingAsAdmin && !m.active && (
+                    <Button variant="ghost" size="sm" disabled={pending !== null} onClick={() => act({ action: "setRole", key: m.party, role: m.party as Exclude<Staff, "admin"> })}>
+                      Grant {STAFF_ROLE[m.party as Exclude<Staff, "admin">]}
                     </Button>
                   )}
                 </TableCell>

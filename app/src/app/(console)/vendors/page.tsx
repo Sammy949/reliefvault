@@ -3,7 +3,7 @@
 import { Fragment } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { WithProgramme } from "@/components/console/shell";
-import { SignedAction } from "@/components/console/signed-action";
+import { ActingNote, SignedAction } from "@/components/console/signed-action";
 import { AddressLink, Amount, Empty, PageHeader, Status, TxLink } from "@/components/rv/primitives";
 import { useChain } from "@/lib/client/chain";
 import { explain, partyName } from "@/lib/explain";
@@ -36,6 +36,8 @@ function Vendors({ s }: { s: S }) {
       {s.vendors.length === 0 ? (
         <Empty title="No vendors yet">A programme manager proposes the first vendor below.</Empty>
       ) : (
+        <>
+        <ActingNote need="Finance" verb="approve vendors" />
         <div className="overflow-x-auto rounded-md bg-[var(--sheet)]">
           <Table className="min-w-[880px]">
             <TableHeader>
@@ -59,6 +61,7 @@ function Vendors({ s }: { s: S }) {
             </TableBody>
           </Table>
         </div>
+        </>
       )}
 
       <section className="mt-12 max-w-[640px]">
@@ -76,7 +79,7 @@ function Vendors({ s }: { s: S }) {
                   <p className="font-medium">{PARTY_INFO[v].name}</p>
                   <AddressLink address={s.parties[v].address} />
                 </div>
-                <SignedAction body={{ action: "proposeVendor", actor, vendor: v }} label="Propose" variant="outline" size="sm" />
+                <SignedAction body={{ action: "proposeVendor", actor, vendor: v }} label="Propose" variant="outline" size="sm" compact />
               </li>
             ))}
           </ul>
@@ -134,8 +137,21 @@ function VendorRow({ v, s, actor }: { v: VendorState; s: S; actor: ReturnType<ty
         </TableCell>
         <TableCell className="py-4 pr-5 text-right">
           <div className="flex justify-end">
-            {v.status === "Proposed" && <SignedAction body={{ action: "approveVendor", actor, vendor: v.party }} label="Approve" size="sm" className="max-w-[260px] text-left" />}
-            {v.status === "Approved" && <SignedAction body={{ action: "revokeVendor", actor, vendor: v.party }} label="Revoke" variant="ghost" size="sm" className="max-w-[260px] text-left" />}
+            {v.status === "Proposed" && <SignedAction body={{ action: "approveVendor", actor, vendor: v.party }} label="Approve" size="sm" compact />}
+            {v.status === "Approved" && (
+              <SignedAction
+                body={{ action: "revokeVendor", actor, vendor: v.party }}
+                label="Revoke"
+                variant="ghost"
+                size="sm"
+                compact
+                confirm={{
+                  title: `Revoke ${PARTY_INFO[v.party].name}?`,
+                  body: "Every payment to this vendor is refused from the next transaction. Revocation is final: a revoked vendor cannot be approved again on this programme.",
+                  action: "Revoke vendor",
+                }}
+              />
+            )}
           </div>
         </TableCell>
       </TableRow>

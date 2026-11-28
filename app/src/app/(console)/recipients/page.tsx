@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { WithProgramme } from "@/components/console/shell";
-import { SignedAction } from "@/components/console/signed-action";
+import { ActingNote, SignedAction } from "@/components/console/signed-action";
 import { AddressLink, Amount, PageHeader, Status, TxLink } from "@/components/rv/primitives";
 import { dateTime } from "@/components/rv/stub";
 import { useChain } from "@/lib/client/chain";
@@ -43,6 +43,7 @@ function Recipients({ s }: { s: S }) {
         />
       </PageHeader>
 
+      <ActingNote need="Field officer" verb="enrol or deactivate recipients" />
       <div className="overflow-x-auto rounded-md bg-[var(--sheet)]">
         <Table className="min-w-[860px]">
           <TableHeader>
@@ -87,14 +88,26 @@ function Recipients({ s }: { s: S }) {
                   <TableCell className="py-4">{r ? partyName(s, r.enrolledBy) : "–"}</TableCell>
                   <TableCell className="py-4 pr-5">
                     <div className="flex justify-end gap-2">
-                      {!r && <SignedAction body={{ action: "enrol", actor, recipient: who }} label="Enrol" size="sm" className="max-w-[260px]" />}
+                      {!r && <SignedAction body={{ action: "enrol", actor, recipient: who }} label="Enrol" size="sm" compact />}
                       {r && (
                         <SignedAction
                           body={{ action: "setActive", actor, recipient: who, active: !r.active }}
                           label={r.active ? "Deactivate" : "Reactivate"}
                           variant="ghost"
                           size="sm"
-                          className="max-w-[260px]"
+                          compact
+                          confirm={
+                            r.active
+                              ? {
+                                  title: `Deactivate ${PARTY_INFO[who].name}?`,
+                                  body:
+                                    BigInt(r.voucherBalance) > 0n
+                                      ? `${PARTY_INFO[who].name} loses the unspent voucher (${(Number(BigInt(r.voucherBalance)) / 1e6).toLocaleString()} dUSDC) and can't claim until reactivated. The money stays in the vault.`
+                                      : `${PARTY_INFO[who].name} can't claim or spend until reactivated.`,
+                                  action: "Deactivate",
+                                }
+                              : undefined
+                          }
                         />
                       )}
                       <Button variant="ghost" size="sm" onClick={() => setOpen(who)}>

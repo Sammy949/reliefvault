@@ -36,16 +36,16 @@ export function AddressLink({ address, children, className }: { address: string;
 }
 
 /** Tabular amount with the token in a quieter voice. */
-export function Amount({ raw, className, unit = true }: { raw: string | bigint | number; className?: string; unit?: boolean }) {
+export function Amount({ raw, className, unit = true, unitClassName }: { raw: string | bigint | number; className?: string; unit?: boolean; unitClassName?: string }) {
   return (
     <span className={cn("tabular-nums whitespace-nowrap", className)}>
       {formatAmount(raw)}
-      {unit && <span className="ml-1 text-[0.78em] font-normal text-[var(--ink-soft)]">{TOKEN_SYMBOL}</span>}
+      {unit && <span className={cn("ml-1 text-[0.78em] font-normal text-[var(--ink-soft)]", unitClassName)}>{TOKEN_SYMBOL}</span>}
     </span>
   );
 }
 
-export type StatusWord = "Planned" | "Approved" | "Closed" | "Proposed" | "Revoked" | "Redeemed" | "Rejected" | "Active" | "Inactive" | "Open" | "In grace";
+export type StatusWord = "Planned" | "Approved" | "Closed" | "Proposed" | "Revoked" | "Redeemed" | "Rejected" | "Accepted" | "Active" | "Inactive" | "Open" | "In grace";
 
 const STATUS_STYLE: Record<StatusWord, { glyph: ReactNode; tone: string }> = {
   Planned: { glyph: <circle cx="5" cy="5" r="3.4" fill="none" stroke="currentColor" strokeWidth="1.4" />, tone: "text-[var(--ink-soft)]" },
@@ -54,6 +54,7 @@ const STATUS_STYLE: Record<StatusWord, { glyph: ReactNode; tone: string }> = {
   Active: { glyph: <circle cx="5" cy="5" r="3.6" fill="currentColor" />, tone: "text-[var(--forest)]" },
   Open: { glyph: <circle cx="5" cy="5" r="3.6" fill="currentColor" />, tone: "text-[var(--forest)]" },
   "In grace": { glyph: <path d="M5 1.4a3.6 3.6 0 1 0 0 7.2Z" fill="currentColor" />, tone: "text-[var(--forest)]" },
+  Accepted: { glyph: <path d="M2 5.2 4.1 7.3 8 2.9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />, tone: "text-[var(--ink-soft)]" },
   Redeemed: { glyph: <path d="M2 5.2 4.1 7.3 8 2.9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />, tone: "text-[var(--forest)]" },
   Closed: { glyph: <rect x="1.8" y="1.8" width="6.4" height="6.4" rx="1" fill="currentColor" />, tone: "text-[var(--ink-faint)]" },
   Inactive: { glyph: <rect x="1.8" y="1.8" width="6.4" height="6.4" rx="1" fill="currentColor" />, tone: "text-[var(--ink-faint)]" },
