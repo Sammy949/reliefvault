@@ -98,7 +98,7 @@ export function Stub({ e, s }: { e: LedgerEntry; s: AppState }) {
           </span>
         </div>
         <div className="stub-meta">
-          <TxLink sig={e.signature} />
+          <TxLink sig={e.signature}>{e.kind === "claimed" ? "Claim tx" : e.kind === "funded" ? "Funding tx" : "Refund tx"}</TxLink>
         </div>
       </div>
     </article>

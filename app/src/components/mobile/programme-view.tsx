@@ -21,7 +21,10 @@ export function ProgrammeView() {
         <Link href="/" className="font-display text-[30px] leading-none">
           ReliefVault
         </Link>
-        <p className="mt-2 max-w-[60ch] text-[14px] text-[var(--ink-soft)]">Pseudonymous but linkable. No personal data on-chain.</p>
+        <p className="mt-3 max-w-[62ch] text-[15px] leading-relaxed text-[var(--ink)]">
+          The public record of a voucher aid programme on Solana devnet: how much was funded, issued to recipients and paid to vendors, cycle by cycle. Every figure is read from the chain.
+        </p>
+        <p className="mt-1 max-w-[62ch] text-[13px] text-[var(--ink-soft)]">Totals only. Pseudonymous but linkable; no personal data is on-chain.</p>
       </header>
       <Gate>{(s) => <Body s={s} />}</Gate>
     </div>
@@ -39,7 +42,7 @@ function Body({ s }: { s: Live }) {
     ["Vault balance", p.vaultBalance],
     ["Vouchers reserved", p.totals.outstandingVouchers, "Issued, not yet spent"],
   ];
-  const data = s.cycles.map((c) => ({ cycle: `C${c.index}`, issued: units(c.totalIssued), redeemed: units(c.totalRedeemed) }));
+  const data = s.cycles.map((c) => ({ cycle: `Cycle ${c.index}`, issued: units(c.totalIssued), redeemed: units(c.totalRedeemed) }));
   return (
     <div className="space-y-10">
       <section aria-labelledby="totals">
@@ -51,7 +54,7 @@ function Body({ s }: { s: Live }) {
             Programme account <AddressLink address={p.address} /> · devnet
           </p>
         </div>
-        <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-md bg-[var(--rule)] min-[480px]:grid-cols-2 md:grid-cols-3">
+        <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-md bg-[var(--rule)] min-[480px]:grid-cols-2 md:grid-cols-4">
           {money.map(([label, raw, note]) => (
             <div key={label} className="bg-[var(--sheet)] px-4 py-4">
               <dt className="text-[13px] text-[var(--ink-soft)]">{label}</dt>
@@ -112,7 +115,7 @@ function Body({ s }: { s: Live }) {
         )}
       </section>
 
-      {data.length > 0 && (
+      {data.some((d) => d.issued > 0 || d.redeemed > 0) && (
         <section aria-labelledby="chart">
           <h2 id="chart" className="mb-3 text-[15px] font-semibold">
             Issued and redeemed per cycle
@@ -125,8 +128,8 @@ function Body({ s }: { s: Live }) {
                 <YAxis tickLine={false} axisLine={false} width={40} />
                 <ChartTooltip content={<ChartTooltipContent />} />
                 <ChartLegend content={<ChartLegendContent />} />
-                <Bar dataKey="issued" fill="var(--color-issued)" radius={2} />
-                <Bar dataKey="redeemed" fill="var(--color-redeemed)" radius={2} />
+                <Bar isAnimationActive={false} dataKey="issued" fill="var(--color-issued)" radius={2} maxBarSize={44} />
+                <Bar isAnimationActive={false} dataKey="redeemed" fill="var(--color-redeemed)" radius={2} maxBarSize={44} />
               </BarChart>
             </ChartContainer>
           </div>

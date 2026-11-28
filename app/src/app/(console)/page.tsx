@@ -49,8 +49,8 @@ function Overview({ s }: { s: S }) {
       <div className="grid gap-x-16 gap-y-10 border-b border-[var(--rule)] pb-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div>
           <p className="text-[14px] text-[var(--ink-soft)]">In the vault</p>
-          <p className="mt-1 font-display text-[64px] leading-none text-[var(--ink)] tabular-nums">
-            <Amount raw={p.vaultBalance} />
+          <p className="mt-1 font-display text-[52px] leading-none text-[var(--ink)] tabular-nums sm:text-[64px]">
+            <Amount raw={p.vaultBalance} unitClassName="ml-2 font-sans text-[17px] tracking-normal" />
           </p>
           <p className="mt-3 max-w-[48ch] text-[14px] text-[var(--ink-soft)]">
             <Amount raw={p.totals.outstandingVouchers} className="font-medium text-[var(--ink)]" /> is reserved for vouchers already issued.{" "}
@@ -85,6 +85,8 @@ function Overview({ s }: { s: S }) {
           <Section title="Issued and paid, by cycle" aside={<Link href="/cycles" className="hover:text-[var(--ink)]">All cycles</Link>}>
             {s.cycles.length === 0 ? (
               <Empty title="No cycles yet">A programme manager plans a cycle; Finance approves it before anyone can claim.</Empty>
+            ) : s.cycles.every((c) => c.totalIssued === "0") ? (
+              <Empty title="Nothing issued yet">The chart fills in as recipients claim and spend. Cycle {s.cycles[s.cycles.length - 1].index} is {s.cycles[s.cycles.length - 1].status.toLowerCase()}.</Empty>
             ) : (
               <ChartContainer config={chartConfig} className="aspect-auto h-56 w-full">
                 <BarChart
@@ -96,8 +98,8 @@ function Overview({ s }: { s: S }) {
                   <XAxis dataKey="cycle" tickLine={false} axisLine={false} tickMargin={8} />
                   <YAxis tickLine={false} axisLine={false} width={44} tickFormatter={(v: number) => v.toLocaleString()} />
                   <ChartTooltip cursor={{ fill: "var(--paper-deep)" }} content={<ChartTooltipContent />} />
-                  <Bar dataKey="issued" fill="var(--color-issued)" radius={[3, 3, 0, 0]} maxBarSize={36} />
-                  <Bar dataKey="redeemed" fill="var(--color-redeemed)" radius={[3, 3, 0, 0]} maxBarSize={36} />
+                  <Bar isAnimationActive={false} dataKey="issued" fill="var(--color-issued)" radius={[3, 3, 0, 0]} maxBarSize={36} />
+                  <Bar isAnimationActive={false} dataKey="redeemed" fill="var(--color-redeemed)" radius={[3, 3, 0, 0]} maxBarSize={36} />
                 </BarChart>
               </ChartContainer>
             )}
@@ -113,7 +115,7 @@ function Overview({ s }: { s: S }) {
                   <Status word={phase(live, p, s.now) === "In grace" ? "In grace" : "Open"} />
                 </div>
                 <p className="mt-2 text-[13px] text-[var(--ink-soft)]">{windowText(live, p)}</p>
-                <dl className="mt-5 grid grid-cols-3 gap-4">
+                <dl className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3">
                   <Figure label="Each">
                     <Amount raw={live.entitlement} />
                   </Figure>
@@ -137,7 +139,13 @@ function Overview({ s }: { s: S }) {
 
           <Section title="Latest at the counter" aside={<Link href="/ledger" className="hover:text-[var(--ink)]">Full ledger</Link>}>
             {recent.length === 0 ? (
-              <Empty title="No redemptions yet">When a recipient pays an approved vendor, the voucher and its payment appear here as one stub.</Empty>
+              BigInt(p.totals.redeemed) > 0n ? (
+                <Empty title="Older than this page reads">
+                  Vendors have been paid <Amount raw={p.totals.redeemed} /> in total, but those payments are older than the recent history this page loads.
+                </Empty>
+              ) : (
+                <Empty title="No redemptions yet">When a recipient pays an approved vendor, the voucher and its payment appear here as one stub.</Empty>
+              )
             ) : (
               <div className="ledger">
                 {recent.map((e) => (

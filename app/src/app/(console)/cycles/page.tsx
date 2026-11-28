@@ -187,8 +187,16 @@ function PlanCycleSheet({ s }: { s: S }) {
   const [length, setLength] = useState("1440");
   const next = s.program.cycleCount;
   const body = { action: "planCycle", actor, entitlement: Number(entitlement), opensInMinutes: Number(opensIn), lengthMinutes: Number(length) } as const;
-  const warn = predict(s, actor, body);
   const total = Number(entitlement) * s.program.activeRecipients;
+  const free = (Number(BigInt(s.program.vaultBalance) - BigInt(s.program.totals.outstandingVouchers)) / 1e6);
+  const errors = {
+    entitlement: !(Number(entitlement) > 0 && Number(entitlement) <= 100_000) ? "Enter an amount above 0." : null,
+    opens: !(Number.isInteger(Number(opensIn)) && Number(opensIn) >= 0) ? "Whole minutes, 0 or more." : null,
+    length: !(Number.isInteger(Number(length)) && Number(length) >= 1) ? "At least 1 minute." : null,
+  };
+  const invalid = Object.values(errors).some(Boolean);
+  const short = !errors.entitlement && total > free;
+  const warn = predict(s, actor, body) ?? (short ? `The vault has ${free.toLocaleString()} dUSDC free; this cycle needs ${total.toLocaleString()}. The program will reject it until the donor tops up.` : null);
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -207,22 +215,26 @@ function PlanCycleSheet({ s }: { s: S }) {
           className="grid gap-4 px-4"
           onSubmit={async (e) => {
             e.preventDefault();
+            if (invalid) return;
             const r = await act(body);
             if (r.ok) setOpen(false);
           }}
         >
           <div className="grid gap-1.5">
             <Label htmlFor="ent">Entitlement per recipient (dUSDC)</Label>
-            <Input id="ent" inputMode="decimal" value={entitlement} onChange={(e) => setEntitlement(e.target.value)} />
+            <Input id="ent" inputMode="decimal" autoFocus value={entitlement} onChange={(e) => setEntitlement(e.target.value)} aria-invalid={!!errors.entitlement} aria-describedby={errors.entitlement ? "ent-err" : undefined} />
+            {errors.entitlement && <p id="ent-err" className="text-[12.5px] text-[var(--brick)]">{errors.entitlement}</p>}
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-1.5">
               <Label htmlFor="opens">Opens in (minutes)</Label>
-              <Input id="opens" inputMode="numeric" value={opensIn} onChange={(e) => setOpensIn(e.target.value)} />
+              <Input id="opens" inputMode="numeric" value={opensIn} onChange={(e) => setOpensIn(e.target.value)} aria-invalid={!!errors.opens} aria-describedby={errors.opens ? "opens-err" : undefined} />
+              {errors.opens && <p id="opens-err" className="text-[12.5px] text-[var(--brick)]">{errors.opens}</p>}
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="len">Length (minutes)</Label>
-              <Input id="len" inputMode="numeric" value={length} onChange={(e) => setLength(e.target.value)} />
+              <Input id="len" inputMode="numeric" value={length} onChange={(e) => setLength(e.target.value)} aria-invalid={!!errors.length} aria-describedby={errors.length ? "len-err" : undefined} />
+              {errors.length && <p id="len-err" className="text-[12.5px] text-[var(--brick)]">{errors.length}</p>}
             </div>
           </div>
           <p className="rounded-md bg-[var(--paper)] px-3 py-2.5 text-[13px] text-[var(--ink-soft)]">
@@ -231,7 +243,7 @@ function PlanCycleSheet({ s }: { s: S }) {
           </p>
         </form>
         <SheetFooter>
-          <Button type="submit" form="plan" size="lg" disabled={pending !== null}>
+          <Button type="submit" form="plan" size="lg" disabled={pending !== null || invalid}>
             {pending === "planCycle" ? "Sending…" : `Plan as ${PARTY_INFO[actor].name.split(" ")[0]}`}
           </Button>
           <Predict text={warn} />
