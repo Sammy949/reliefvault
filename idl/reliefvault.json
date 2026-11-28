@@ -1,0 +1,1446 @@
+{
+  "address": "GtFgZ4kroj12dYtPUvaZzYbWAfGFXdUXuG3C44iDxCT2",
+  "metadata": {
+    "name": "reliefvault",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Created with Anchor"
+  },
+  "instructions": [
+    {
+      "name": "approve_vendor",
+      "discriminator": [
+        218,
+        39,
+        157,
+        39,
+        52,
+        226,
+        34,
+        174
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "aid_program"
+          ]
+        },
+        {
+          "name": "aid_program"
+        },
+        {
+          "name": "vendor",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  101,
+                  110,
+                  100,
+                  111,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "aid_program"
+              },
+              {
+                "kind": "arg",
+                "path": "wallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "wallet",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "claim",
+      "docs": [
+        "Recipient claims their entitlement for `cycle`: the current cycle, or the",
+        "previous one while still inside its grace window. Once per cycle."
+      ],
+      "discriminator": [
+        62,
+        198,
+        214,
+        193,
+        213,
+        159,
+        108,
+        210
+      ],
+      "accounts": [
+        {
+          "name": "wallet",
+          "docs": [
+            "The enrolled recipient. Fees can be paid by a separate sponsor."
+          ],
+          "signer": true
+        },
+        {
+          "name": "aid_program",
+          "writable": true
+        },
+        {
+          "name": "recipient",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  99,
+                  105,
+                  112,
+                  105,
+                  101,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "aid_program"
+              },
+              {
+                "kind": "account",
+                "path": "wallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint",
+          "relations": [
+            "aid_program"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "aid_program"
+              },
+              {
+                "kind": "account",
+                "path": "token_program"
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "recipient_token",
+          "docs": [
+            "Required in cash mode only."
+          ],
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "cycle",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "close_program",
+      "docs": [
+        "NGO ends the programme early. Leftover funds can then only go to refund_to."
+      ],
+      "discriminator": [
+        148,
+        137,
+        30,
+        149,
+        133,
+        216,
+        142,
+        153
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "aid_program"
+          ]
+        },
+        {
+          "name": "aid_program",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "create_program",
+      "docs": [
+        "NGO creates an aid programme. `refund_to` (the donor) is fixed here and",
+        "can never be changed: leftover funds can only go back to it."
+      ],
+      "discriminator": [
+        62,
+        207,
+        180,
+        162,
+        90,
+        59,
+        148,
+        148
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "aid_program",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  103,
+                  114,
+                  97,
+                  109
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "authority"
+              },
+              {
+                "kind": "arg",
+                "path": "program_seed"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "aid_program"
+              },
+              {
+                "kind": "account",
+                "path": "token_program"
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "token_program",
+          "docs": [
+            "Classic SPL Token only (USDC). Token-2022 mints could carry a permanent delegate",
+            "or transfer fee that would let someone drain or skew the vault."
+          ],
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "program_seed",
+          "type": "u64"
+        },
+        {
+          "name": "entitlement_per_cycle",
+          "type": "u64"
+        },
+        {
+          "name": "cycle_length_secs",
+          "type": "i64"
+        },
+        {
+          "name": "end_ts",
+          "type": "i64"
+        },
+        {
+          "name": "grace_secs",
+          "type": "i64"
+        },
+        {
+          "name": "voucher_mode",
+          "type": "bool"
+        },
+        {
+          "name": "refund_to",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "enrol_recipient",
+      "discriminator": [
+        158,
+        180,
+        89,
+        229,
+        178,
+        1,
+        9,
+        88
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "aid_program"
+          ]
+        },
+        {
+          "name": "aid_program",
+          "writable": true
+        },
+        {
+          "name": "recipient",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  99,
+                  105,
+                  112,
+                  105,
+                  101,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "aid_program"
+              },
+              {
+                "kind": "arg",
+                "path": "wallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "wallet",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "fund",
+      "docs": [
+        "Anyone can fund the vault."
+      ],
+      "discriminator": [
+        218,
+        188,
+        111,
+        221,
+        152,
+        113,
+        174,
+        7
+      ],
+      "accounts": [
+        {
+          "name": "funder",
+          "signer": true
+        },
+        {
+          "name": "aid_program",
+          "writable": true
+        },
+        {
+          "name": "mint",
+          "relations": [
+            "aid_program"
+          ]
+        },
+        {
+          "name": "funder_token",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "aid_program"
+              },
+              {
+                "kind": "account",
+                "path": "token_program"
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "redeem",
+      "docs": [
+        "Voucher mode: recipient pays an approved vendor from their voucher.",
+        "The vendor is paid from the vault in the same transaction."
+      ],
+      "discriminator": [
+        184,
+        12,
+        86,
+        149,
+        70,
+        196,
+        97,
+        225
+      ],
+      "accounts": [
+        {
+          "name": "wallet",
+          "signer": true
+        },
+        {
+          "name": "aid_program",
+          "writable": true
+        },
+        {
+          "name": "recipient",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  99,
+                  105,
+                  112,
+                  105,
+                  101,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "aid_program"
+              },
+              {
+                "kind": "account",
+                "path": "wallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vendor",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  101,
+                  110,
+                  100,
+                  111,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "aid_program"
+              },
+              {
+                "kind": "account",
+                "path": "vendor.wallet",
+                "account": "Vendor"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint",
+          "relations": [
+            "aid_program"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "aid_program"
+              },
+              {
+                "kind": "account",
+                "path": "token_program"
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "vendor_token",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "set_recipient_active",
+      "discriminator": [
+        173,
+        246,
+        138,
+        63,
+        66,
+        177,
+        74,
+        173
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "aid_program"
+          ]
+        },
+        {
+          "name": "aid_program",
+          "writable": true
+        },
+        {
+          "name": "recipient",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  99,
+                  105,
+                  112,
+                  105,
+                  101,
+                  110,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "aid_program"
+              },
+              {
+                "kind": "account",
+                "path": "recipient.wallet",
+                "account": "Recipient"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "active",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "set_vendor_approved",
+      "discriminator": [
+        34,
+        56,
+        186,
+        230,
+        127,
+        134,
+        102,
+        203
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "aid_program"
+          ]
+        },
+        {
+          "name": "aid_program"
+        },
+        {
+          "name": "vendor",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  101,
+                  110,
+                  100,
+                  111,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "aid_program"
+              },
+              {
+                "kind": "account",
+                "path": "vendor.wallet",
+                "account": "Vendor"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "approved",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "withdraw_remaining",
+      "docs": [
+        "Anyone can trigger this once the programme is over (end + grace) or closed.",
+        "Funds go only to the donor's refund_to account, never to the NGO."
+      ],
+      "discriminator": [
+        68,
+        143,
+        141,
+        61,
+        147,
+        204,
+        19,
+        181
+      ],
+      "accounts": [
+        {
+          "name": "aid_program",
+          "writable": true
+        },
+        {
+          "name": "mint",
+          "relations": [
+            "aid_program"
+          ]
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "aid_program"
+              },
+              {
+                "kind": "account",
+                "path": "token_program"
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "refund_token",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": []
+    }
+  ],
+  "accounts": [
+    {
+      "name": "AidProgram",
+      "discriminator": [
+        56,
+        246,
+        42,
+        112,
+        164,
+        52,
+        153,
+        186
+      ]
+    },
+    {
+      "name": "Recipient",
+      "discriminator": [
+        80,
+        186,
+        47,
+        196,
+        232,
+        251,
+        21,
+        148
+      ]
+    },
+    {
+      "name": "Vendor",
+      "discriminator": [
+        87,
+        248,
+        121,
+        239,
+        24,
+        112,
+        197,
+        200
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "Claimed",
+      "discriminator": [
+        217,
+        192,
+        123,
+        72,
+        108,
+        150,
+        248,
+        33
+      ]
+    },
+    {
+      "name": "Enrolled",
+      "discriminator": [
+        129,
+        156,
+        102,
+        214,
+        94,
+        196,
+        220,
+        127
+      ]
+    },
+    {
+      "name": "Funded",
+      "discriminator": [
+        67,
+        84,
+        56,
+        88,
+        192,
+        12,
+        201,
+        177
+      ]
+    },
+    {
+      "name": "Redeemed",
+      "discriminator": [
+        14,
+        29,
+        183,
+        71,
+        31,
+        165,
+        107,
+        38
+      ]
+    },
+    {
+      "name": "Refunded",
+      "discriminator": [
+        35,
+        103,
+        149,
+        246,
+        196,
+        123,
+        221,
+        99
+      ]
+    },
+    {
+      "name": "VendorApproved",
+      "discriminator": [
+        191,
+        118,
+        83,
+        181,
+        242,
+        183,
+        106,
+        46
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "NotEnrolled",
+      "msg": "Recipient is not enrolled or is inactive"
+    },
+    {
+      "code": 6001,
+      "name": "AlreadyClaimedThisCycle",
+      "msg": "Already claimed for this cycle"
+    },
+    {
+      "code": 6002,
+      "name": "CycleNotClaimable",
+      "msg": "This cycle cannot be claimed now"
+    },
+    {
+      "code": 6003,
+      "name": "VendorNotApproved",
+      "msg": "Vendor is not approved for this programme"
+    },
+    {
+      "code": 6004,
+      "name": "InsufficientVoucher",
+      "msg": "Not enough voucher balance"
+    },
+    {
+      "code": 6005,
+      "name": "VoucherExpired",
+      "msg": "Voucher has expired"
+    },
+    {
+      "code": 6006,
+      "name": "ProgramClosed",
+      "msg": "Programme is closed"
+    },
+    {
+      "code": 6007,
+      "name": "ProgramStillActive",
+      "msg": "Programme is still active"
+    },
+    {
+      "code": 6008,
+      "name": "VaultInsufficient",
+      "msg": "Vault does not hold enough funds"
+    },
+    {
+      "code": 6009,
+      "name": "Unauthorized",
+      "msg": "Only the programme authority can do this"
+    },
+    {
+      "code": 6010,
+      "name": "WrongMint",
+      "msg": "Token account uses the wrong mint"
+    },
+    {
+      "code": 6011,
+      "name": "InvalidParams",
+      "msg": "Invalid parameters"
+    },
+    {
+      "code": 6012,
+      "name": "Overflow",
+      "msg": "Arithmetic overflow"
+    },
+    {
+      "code": 6013,
+      "name": "NotVoucherMode",
+      "msg": "Programme is not in voucher mode"
+    },
+    {
+      "code": 6014,
+      "name": "MissingTokenAccount",
+      "msg": "Recipient token account is required in cash mode"
+    },
+    {
+      "code": 6015,
+      "name": "WrongVendorAccount",
+      "msg": "Vendor token account is not owned by the vendor"
+    },
+    {
+      "code": 6016,
+      "name": "WrongRefundAccount",
+      "msg": "Refund token account is not owned by refund_to"
+    },
+    {
+      "code": 6017,
+      "name": "UnsupportedTokenProgram",
+      "msg": "Only the classic SPL Token program is supported"
+    }
+  ],
+  "types": [
+    {
+      "name": "AidProgram",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "refund_to",
+            "type": "pubkey"
+          },
+          {
+            "name": "program_seed",
+            "type": "u64"
+          },
+          {
+            "name": "entitlement_per_cycle",
+            "type": "u64"
+          },
+          {
+            "name": "cycle_length_secs",
+            "type": "i64"
+          },
+          {
+            "name": "start_ts",
+            "type": "i64"
+          },
+          {
+            "name": "end_ts",
+            "type": "i64"
+          },
+          {
+            "name": "grace_secs",
+            "type": "i64"
+          },
+          {
+            "name": "voucher_mode",
+            "type": "bool"
+          },
+          {
+            "name": "closed",
+            "type": "bool"
+          },
+          {
+            "name": "recipient_count",
+            "type": "u64"
+          },
+          {
+            "name": "total_funded",
+            "type": "u64"
+          },
+          {
+            "name": "total_claimed",
+            "type": "u64"
+          },
+          {
+            "name": "total_redeemed",
+            "type": "u64"
+          },
+          {
+            "name": "total_refunded",
+            "type": "u64"
+          },
+          {
+            "name": "outstanding_vouchers",
+            "docs": [
+              "Voucher value issued but not yet redeemed (voucher mode). Reserved in the vault."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Claimed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "aid_program",
+            "type": "pubkey"
+          },
+          {
+            "name": "recipient",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "cycle",
+            "type": "i64"
+          },
+          {
+            "name": "voucher",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Enrolled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "aid_program",
+            "type": "pubkey"
+          },
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Funded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "aid_program",
+            "type": "pubkey"
+          },
+          {
+            "name": "funder",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Recipient",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "aid_program",
+            "type": "pubkey"
+          },
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "active",
+            "type": "bool"
+          },
+          {
+            "name": "last_claimed_cycle",
+            "type": "i64"
+          },
+          {
+            "name": "total_claimed",
+            "type": "u64"
+          },
+          {
+            "name": "voucher_balance",
+            "type": "u64"
+          },
+          {
+            "name": "voucher_cycle",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Redeemed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "aid_program",
+            "type": "pubkey"
+          },
+          {
+            "name": "vendor",
+            "type": "pubkey"
+          },
+          {
+            "name": "recipient",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "cycle",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Refunded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "aid_program",
+            "type": "pubkey"
+          },
+          {
+            "name": "refund_to",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Vendor",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "aid_program",
+            "type": "pubkey"
+          },
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "approved",
+            "type": "bool"
+          },
+          {
+            "name": "total_redeemed",
+            "type": "u64"
+          },
+          {
+            "name": "redemption_count",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "VendorApproved",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "aid_program",
+            "type": "pubkey"
+          },
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          }
+        ]
+      }
+    }
+  ]
+}
