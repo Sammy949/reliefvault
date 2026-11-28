@@ -101,7 +101,7 @@ export function AppSidebar() {
                 return (
                   <SidebarMenuItem key={n.href}>
                     <SidebarMenuButton asChild isActive={active} tooltip={n.label}>
-                      <Link href={n.href}>
+                      <Link href={n.href} aria-current={active ? "page" : undefined}>
                         <n.icon />
                         <span>{n.label}</span>
                       </Link>
