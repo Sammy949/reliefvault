@@ -1,0 +1,22 @@
+skip_local_validator = true
+
+[toolchain]
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+reliefvault = "GtFgZ4kroj12dYtPUvaZzYbWAfGFXdUXuG3C44iDxCT2"
+
+[programs.devnet]
+reliefvault = "GtFgZ4kroj12dYtPUvaZzYbWAfGFXdUXuG3C44iDxCT2"
+
+[provider]
+cluster = "devnet"
+wallet = "keys/deployer.json"
+
+[scripts]
+test = "cargo test"
+
+[hooks]
