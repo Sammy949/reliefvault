@@ -7,11 +7,9 @@ import {
   type ReadonlyUint8Array,
   type Signature,
 } from "@solana/kit";
-import { TOKEN_PROGRAM_ADDRESS, fetchMaybeToken, findAssociatedTokenPda } from "@solana-program/token";
+import { TOKEN_PROGRAM_ADDRESS, findAssociatedTokenPda, getTokenDecoder } from "@solana-program/token";
 import {
   AID_PROGRAM_DISCRIMINATOR,
-  RECIPIENT_DISCRIMINATOR,
-  VENDOR_DISCRIMINATOR,
   CLAIMED_EVENT_DISCRIMINATOR,
   FUNDED_EVENT_DISCRIMINATOR,
   REDEEMED_EVENT_DISCRIMINATOR,
@@ -23,6 +21,8 @@ import {
   getRedeemedEventDecoder,
   getRefundedEventDecoder,
   getVendorDecoder,
+  findRecipientPda,
+  findVendorPda,
 } from "@/generated/reliefvault";
 import { PROGRAM_ID } from "@/lib/config";
 import { rpc } from "./rpc";
@@ -44,7 +44,7 @@ async function programAccounts(discriminator: ReadonlyUint8Array, field?: { offs
     { memcmp: { offset: 0n, bytes: bytes58(discriminator), encoding: "base58" } },
   ];
   if (field) filters.push({ memcmp: { offset: BigInt(field.offset), bytes: field.address as unknown as Base58EncodedBytes, encoding: "base58" } });
-  const res = await rpc.getProgramAccounts(PROGRAM_ID, { encoding: "base64", filters }).send();
+  const res = await rpc.getProgramAccounts(PROGRAM_ID, { encoding: "base64", filters, commitment: "confirmed" }).send();
   return res.map((a) => ({ address: a.pubkey, data: b64.encode(a.account.data[0]) }));
 }
 
@@ -106,13 +106,13 @@ async function parseTx(signature: Signature, labels: Map<string, string>): Promi
   return entries;
 }
 
-export async function getState() {
+async function readState() {
   const { signers, mint } = await demoKeys();
   const sponsor = signers.sponsor.address;
   const labels = new Map<string, string>(ROLES.map((r) => [signers[r].address, ROLE_LABELS[r]]));
   const roleOf = (a: string) => ROLES.find((r) => signers[r].address === a) ?? null;
 
-  const slotTime = await rpc.getBlockTime(await rpc.getSlot().send()).send();
+  const slotTime = await rpc.getBlockTime(await rpc.getSlot({ commitment: "confirmed" }).send()).send();
   const now = Number(slotTime ?? Math.floor(Date.now() / 1000));
 
   // Latest programme run by the demo NGO (authority field at offset 8).
@@ -131,13 +131,26 @@ export async function getState() {
   };
   if (!p) return { ...base, program: null };
 
-  const [vault] = await findAssociatedTokenPda({ owner: p.address, mint: p.mint, tokenProgram: TOKEN_PROGRAM_ADDRESS });
-  const [recAccs, venAccs, vaultTok, sigs] = await Promise.all([
-    programAccounts(RECIPIENT_DISCRIMINATOR, { offset: 8, address: p.address }),
-    programAccounts(VENDOR_DISCRIMINATOR, { offset: 8, address: p.address }),
-    fetchMaybeToken(rpc, vault),
-    rpc.getSignaturesForAddress(p.address, { limit: 60 }).send(),
+  // Recipient and vendor PDAs come from known seeds, so one getMultipleAccounts call
+  // replaces two getProgramAccounts scans and the per-wallet token reads. Public devnet
+  // rate-limits getProgramAccounts hard enough that the scans failed most polls.
+  const ataOf = async (owner: Address) => (await findAssociatedTokenPda({ owner, mint: p.mint, tokenProgram: TOKEN_PROGRAM_ADDRESS }))[0];
+  const balanceRoles = [...RECIPIENT_ROLES, ...VENDOR_ROLES, "donor" as const];
+  const vault = await ataOf(p.address);
+  const recPdas = await Promise.all(RECIPIENT_ROLES.map(async (r) => (await findRecipientPda({ aidProgram: p.address, wallet: signers[r].address }))[0]));
+  const venPdas = await Promise.all(VENDOR_ROLES.map(async (r) => (await findVendorPda({ aidProgram: p.address, wallet: signers[r].address }))[0]));
+  const balAtas = await Promise.all(balanceRoles.map((r) => ataOf(signers[r].address)));
+  const keys = [...recPdas, ...venPdas, vault, ...balAtas];
+  const [multi, sigs] = await Promise.all([
+    rpc.getMultipleAccounts(keys, { encoding: "base64", commitment: "confirmed" }).send(),
+    rpc.getSignaturesForAddress(p.address, { limit: 60, commitment: "confirmed" }).send(),
   ]);
+  const accs = multi.value.map((a, i) => (a ? { address: keys[i], data: b64.encode(a.data[0]) } : null));
+  const recAccs = accs.slice(0, recPdas.length).filter((a) => a !== null);
+  const venAccs = accs.slice(recPdas.length, recPdas.length + venPdas.length).filter((a) => a !== null);
+  const tokenDecoder = getTokenDecoder();
+  const vaultAcc = accs[recPdas.length + venPdas.length];
+  const balAccs = accs.slice(recPdas.length + venPdas.length + 1);
 
   const recipients = recAccs.map((a) => {
     const r = getRecipientDecoder().decode(a.data);
@@ -174,20 +187,17 @@ export async function getState() {
     chunk.forEach((c) => ledger.push(...c));
   }
 
-  const balances = await Promise.all(
-    [...RECIPIENT_ROLES, ...VENDOR_ROLES, "donor" as const].map(async (r) => {
-      const [ata] = await findAssociatedTokenPda({ owner: signers[r].address, mint: p.mint, tokenProgram: TOKEN_PROGRAM_ADDRESS });
-      const t = await fetchMaybeToken(rpc, ata);
-      return [r, t.exists ? t.data.amount.toString() : "0"] as const;
-    }),
-  );
+  const balances = balanceRoles.map((r, i) => {
+    const a = balAccs[i];
+    return [r, a ? tokenDecoder.decode(a.data).amount.toString() : "0"] as const;
+  });
 
   return {
     ...base,
     program: {
       address: p.address,
       vault,
-      vaultBalance: vaultTok.exists ? vaultTok.data.amount.toString() : "0",
+      vaultBalance: vaultAcc ? tokenDecoder.decode(vaultAcc.data).amount.toString() : "0",
       refundTo: p.refundTo,
       refundToLabel: labels.get(p.refundTo) ?? p.refundTo,
       entitlement: p.entitlementPerCycle.toString(),
@@ -212,4 +222,24 @@ export async function getState() {
   };
 }
 
-export type AppState = Awaited<ReturnType<typeof getState>>;
+// Every open tab polls. Share one chain read across concurrent requests and reuse it
+// for a few seconds, so visitors don't multiply RPC load. Actions invalidate it.
+const TTL_MS = 4000;
+let cached: { at: number; value: Promise<Awaited<ReturnType<typeof readState>>> } | null = null;
+
+export function getState() {
+  if (cached && Date.now() - cached.at < TTL_MS) return cached.value;
+  const value = readState();
+  const entry = { at: Date.now(), value };
+  cached = entry;
+  value.catch(() => {
+    if (cached === entry) cached = null;
+  });
+  return value;
+}
+
+export function invalidateState() {
+  cached = null;
+}
+
+export type AppState = Awaited<ReturnType<typeof readState>>;

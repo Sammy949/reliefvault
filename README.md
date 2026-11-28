@@ -2,7 +2,7 @@
 
 Voucher aid that settles on Solana. An NGO runs a USDC aid programme, recipients get a fixed entitlement each cycle, approved vendors redeem vouchers and are paid in one step, and the donor, NGO and vendor all see the same redemption record, with no paper.
 
-- **Program ID (devnet):** `GtFgZ4kroj12dYtPUvaZzYbWAfGFXdUXuG3C44iDxCT2`
+- **Program ID (devnet):** [`GtFgZ4kroj12dYtPUvaZzYbWAfGFXdUXuG3C44iDxCT2`](https://explorer.solana.com/address/GtFgZ4kroj12dYtPUvaZzYbWAfGFXdUXuG3C44iDxCT2?cluster=devnet)
 - **Live demo:** _link added at deployment_
 - **Demo video:** _link added at submission_
 
@@ -39,7 +39,7 @@ Recipients never pay fees and never hold SOL: a sponsor pays every fee and the r
 
 ## What's built, mocked and not built
 
-- **Built:** the Anchor program (claims with grace, vouchers with reservation, vendor redemption counters, donor-locked refunds), 12 LiteSVM tests, the ledger and reconciliation view, recipient, NGO and donor views, fee sponsorship. Devnet deployment: pending (see Program ID above once live).
+- **Built:** the Anchor program (claims with grace, vouchers with reservation, vendor redemption counters, donor-locked refunds), 12 LiteSVM tests, the ledger and reconciliation view, recipient, NGO and donor views, fee sponsorship. Deployed to devnet, where the full demo (claim, rejected double claim, vendor payment, rejected unapproved shop, grace catch-up, reconciliation) has been run end to end.
 - **Mocked:** cash-out from USDC to local currency. It needs a licensed off-ramp partner. It's labelled MOCKED in the app.
 - **Not built (roadmap):** private but auditable per-person activity, via Token-2022 confidential transfers (the ZK ElGamal proof program is enabled on mainnet and devnet, per Solana's docs) or Helius Custom Privacy Rings (under audit, Q4 2026 mainnet target); embedded-wallet custody and recovery for recipients; real NGO onboarding.
 
@@ -75,7 +75,7 @@ bun run setup:devnet                  # demo keys, test mint, donor tokens (need
 bun run dev
 ```
 
-`app/.env.example` lists the settings. Leave `SOLANA_RPC_URL` unset for public devnet, or point it at `http://127.0.0.1:8899` for a local validator.
+`app/.env.example` lists the settings. Leave `SOLANA_RPC_URL` unset for public devnet, or point it at `http://127.0.0.1:8899` for a local validator. Public devnet rate-limits by IP, so a shared deployment should use a dedicated devnet RPC URL.
 
 **Why two builds:** Anchor 1.2 builds SBPF v3 by default, which devnet supports. LiteSVM releases on the Solana 3.x crates that Anchor uses can't load v3 yet, so the tests run against an SBPF v2 build of the same source.
 

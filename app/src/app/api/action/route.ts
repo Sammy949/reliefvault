@@ -18,6 +18,7 @@ import {
 import { demoKeys, RECIPIENT_ROLES, VENDOR_ROLES, type Role } from "@/lib/server/keys";
 import { rpc } from "@/lib/server/rpc";
 import { send } from "@/lib/server/send";
+import { invalidateState } from "@/lib/server/state";
 import { explorerTx, toRaw } from "@/lib/config";
 
 type Body =
@@ -157,6 +158,7 @@ export async function POST(req: Request) {
 
   try {
     const r = await send(sponsor, ixs);
+    invalidateState();
     if (r.ok) return NextResponse.json({ ok: true, signature: r.signature, explorer: explorerTx(r.signature) });
     return NextResponse.json({
       ok: false,
