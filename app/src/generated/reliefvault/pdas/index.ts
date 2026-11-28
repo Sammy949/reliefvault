@@ -7,5 +7,10 @@
  */
 
 export * from "./aidProgram";
+export * from "./claimCycle";
+export * from "./cycle";
+export * from "./org";
 export * from "./recipient";
+export * from "./revokeRoleRole";
+export * from "./role";
 export * from "./vendor";

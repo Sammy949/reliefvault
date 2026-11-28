@@ -16,6 +16,8 @@ import {
   getProgramDerivedAddress,
   getStructDecoder,
   getStructEncoder,
+  getU32Decoder,
+  getU32Encoder,
   getU64Decoder,
   getU64Encoder,
   SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS,
@@ -38,13 +40,14 @@ import {
 import {
   getAccountMetaFactory,
   getAddressFromResolvedInstructionAccount,
+  getNonNullResolvedInstructionInput,
   type InstructionAccountInput,
   type InstructionAccountInputAddress,
   type InstructionSignerInput,
   type ResolvedInstructionAccount,
   type ResolvedInstructionAccountMeta,
 } from "@solana/program-client-core";
-import { findRecipientPda } from "../pdas";
+import { findClaimCyclePda, findRecipientPda } from "../pdas";
 import { RELIEFVAULT_PROGRAM_ADDRESS } from "../programs";
 
 export const REDEEM_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([
@@ -59,6 +62,7 @@ export type RedeemInstruction<
   TProgram extends string = typeof RELIEFVAULT_PROGRAM_ADDRESS,
   TAccountWallet extends string | AccountMeta<string> = string,
   TAccountAidProgram extends string | AccountMeta<string> = string,
+  TAccountCycle extends string | AccountMeta<string> = string,
   TAccountRecipient extends string | AccountMeta<string> = string,
   TAccountVendor extends string | AccountMeta<string> = string,
   TAccountMint extends string | AccountMeta<string> = string,
@@ -78,6 +82,9 @@ export type RedeemInstruction<
       TAccountAidProgram extends string
         ? WritableAccount<TAccountAidProgram>
         : TAccountAidProgram,
+      TAccountCycle extends string
+        ? WritableAccount<TAccountCycle>
+        : TAccountCycle,
       TAccountRecipient extends string
         ? WritableAccount<TAccountRecipient>
         : TAccountRecipient,
@@ -102,15 +109,20 @@ export type RedeemInstruction<
 
 export type RedeemInstructionData = {
   discriminator: ReadonlyUint8Array;
+  cycleIndex: number;
   amount: bigint;
 };
 
-export type RedeemInstructionDataArgs = { amount: number | bigint };
+export type RedeemInstructionDataArgs = {
+  cycleIndex: number;
+  amount: number | bigint;
+};
 
 export function getRedeemInstructionDataEncoder(): FixedSizeEncoder<RedeemInstructionDataArgs> {
   return transformEncoder(
     getStructEncoder([
       ["discriminator", fixEncoderSize(getBytesEncoder(), 8)],
+      ["cycleIndex", getU32Encoder()],
       ["amount", getU64Encoder()],
     ]),
     (value) => ({ ...value, discriminator: REDEEM_DISCRIMINATOR }),
@@ -120,6 +132,7 @@ export function getRedeemInstructionDataEncoder(): FixedSizeEncoder<RedeemInstru
 export function getRedeemInstructionDataDecoder(): FixedSizeDecoder<RedeemInstructionData> {
   return getStructDecoder([
     ["discriminator", fixDecoderSize(getBytesDecoder(), 8)],
+    ["cycleIndex", getU32Decoder()],
     ["amount", getU64Decoder()],
   ]);
 }
@@ -137,6 +150,7 @@ export function getRedeemInstructionDataCodec(): FixedSizeCodec<
 export type RedeemAsyncInput<
   TAccountWallet extends InstructionSignerInput = InstructionSignerInput,
   TAccountAidProgram extends InstructionAccountInput = InstructionAccountInput,
+  TAccountCycle extends InstructionAccountInput = InstructionAccountInput,
   TAccountRecipient extends InstructionAccountInput = InstructionAccountInput,
   TAccountVendor extends InstructionAccountInput = InstructionAccountInput,
   TAccountMint extends InstructionAccountInput = InstructionAccountInput,
@@ -147,18 +161,21 @@ export type RedeemAsyncInput<
 > = {
   wallet: TAccountWallet;
   aidProgram: TAccountAidProgram;
+  cycle?: TAccountCycle;
   recipient?: TAccountRecipient;
   vendor: TAccountVendor;
   mint: TAccountMint;
   vault?: TAccountVault;
   vendorToken: TAccountVendorToken;
   tokenProgram?: TAccountTokenProgram;
+  cycleIndex: RedeemInstructionDataArgs["cycleIndex"];
   amount: RedeemInstructionDataArgs["amount"];
 };
 
 export async function getRedeemInstructionAsync<
   TAccountWallet extends InstructionSignerInput,
   TAccountAidProgram extends InstructionAccountInput,
+  TAccountCycle extends InstructionAccountInput,
   TAccountRecipient extends InstructionAccountInput,
   TAccountVendor extends InstructionAccountInput,
   TAccountMint extends InstructionAccountInput,
@@ -170,6 +187,7 @@ export async function getRedeemInstructionAsync<
   input: RedeemAsyncInput<
     TAccountWallet,
     TAccountAidProgram,
+    TAccountCycle,
     TAccountRecipient,
     TAccountVendor,
     TAccountMint,
@@ -190,6 +208,10 @@ export async function getRedeemInstructionAsync<
     ResolvedInstructionAccountMeta<
       TAccountAidProgram,
       InstructionAccountInputAddress<TAccountAidProgram>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountCycle,
+      InstructionAccountInputAddress<TAccountCycle>
     >,
     ResolvedInstructionAccountMeta<
       TAccountRecipient,
@@ -236,6 +258,7 @@ export async function getRedeemInstructionAsync<
       isSigner: false,
       isWritable: true,
     },
+    cycle: { value: input.cycle ?? null, isSigner: false, isWritable: true },
     recipient: {
       value: input.recipient ?? null,
       isSigner: false,
@@ -264,6 +287,21 @@ export async function getRedeemInstructionAsync<
   const args = { ...input };
 
   // Resolve default values.
+  if (!accounts.cycle.value) {
+    accounts.cycle.value = await findClaimCyclePda(
+      {
+        aidProgram: getAddressFromResolvedInstructionAccount(
+          "aidProgram",
+          accounts.aidProgram.value,
+        ),
+        cycleIndex: getNonNullResolvedInstructionInput(
+          "cycleIndex",
+          args.cycleIndex,
+        ),
+      },
+      { programAddress },
+    );
+  }
   if (!accounts.recipient.value) {
     accounts.recipient.value = await findRecipientPda(
       {
@@ -311,6 +349,7 @@ export async function getRedeemInstructionAsync<
     accounts: [
       getAccountMeta("wallet", accounts.wallet),
       getAccountMeta("aidProgram", accounts.aidProgram),
+      getAccountMeta("cycle", accounts.cycle),
       getAccountMeta("recipient", accounts.recipient),
       getAccountMeta("vendor", accounts.vendor),
       getAccountMeta("mint", accounts.mint),
@@ -331,6 +370,10 @@ export async function getRedeemInstructionAsync<
     ResolvedInstructionAccountMeta<
       TAccountAidProgram,
       InstructionAccountInputAddress<TAccountAidProgram>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountCycle,
+      InstructionAccountInputAddress<TAccountCycle>
     >,
     ResolvedInstructionAccountMeta<
       TAccountRecipient,
@@ -362,6 +405,7 @@ export async function getRedeemInstructionAsync<
 export type RedeemInput<
   TAccountWallet extends InstructionSignerInput = InstructionSignerInput,
   TAccountAidProgram extends InstructionAccountInput = InstructionAccountInput,
+  TAccountCycle extends InstructionAccountInput = InstructionAccountInput,
   TAccountRecipient extends InstructionAccountInput = InstructionAccountInput,
   TAccountVendor extends InstructionAccountInput = InstructionAccountInput,
   TAccountMint extends InstructionAccountInput = InstructionAccountInput,
@@ -372,18 +416,21 @@ export type RedeemInput<
 > = {
   wallet: TAccountWallet;
   aidProgram: TAccountAidProgram;
+  cycle: TAccountCycle;
   recipient: TAccountRecipient;
   vendor: TAccountVendor;
   mint: TAccountMint;
   vault: TAccountVault;
   vendorToken: TAccountVendorToken;
   tokenProgram?: TAccountTokenProgram;
+  cycleIndex: RedeemInstructionDataArgs["cycleIndex"];
   amount: RedeemInstructionDataArgs["amount"];
 };
 
 export function getRedeemInstruction<
   TAccountWallet extends InstructionSignerInput,
   TAccountAidProgram extends InstructionAccountInput,
+  TAccountCycle extends InstructionAccountInput,
   TAccountRecipient extends InstructionAccountInput,
   TAccountVendor extends InstructionAccountInput,
   TAccountMint extends InstructionAccountInput,
@@ -395,6 +442,7 @@ export function getRedeemInstruction<
   input: RedeemInput<
     TAccountWallet,
     TAccountAidProgram,
+    TAccountCycle,
     TAccountRecipient,
     TAccountVendor,
     TAccountMint,
@@ -414,6 +462,10 @@ export function getRedeemInstruction<
   ResolvedInstructionAccountMeta<
     TAccountAidProgram,
     InstructionAccountInputAddress<TAccountAidProgram>
+  >,
+  ResolvedInstructionAccountMeta<
+    TAccountCycle,
+    InstructionAccountInputAddress<TAccountCycle>
   >,
   ResolvedInstructionAccountMeta<
     TAccountRecipient,
@@ -459,6 +511,7 @@ export function getRedeemInstruction<
       isSigner: false,
       isWritable: true,
     },
+    cycle: { value: input.cycle ?? null, isSigner: false, isWritable: true },
     recipient: {
       value: input.recipient ?? null,
       isSigner: false,
@@ -496,6 +549,7 @@ export function getRedeemInstruction<
     accounts: [
       getAccountMeta("wallet", accounts.wallet),
       getAccountMeta("aidProgram", accounts.aidProgram),
+      getAccountMeta("cycle", accounts.cycle),
       getAccountMeta("recipient", accounts.recipient),
       getAccountMeta("vendor", accounts.vendor),
       getAccountMeta("mint", accounts.mint),
@@ -516,6 +570,10 @@ export function getRedeemInstruction<
     ResolvedInstructionAccountMeta<
       TAccountAidProgram,
       InstructionAccountInputAddress<TAccountAidProgram>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountCycle,
+      InstructionAccountInputAddress<TAccountCycle>
     >,
     ResolvedInstructionAccountMeta<
       TAccountRecipient,
@@ -552,12 +610,13 @@ export type ParsedRedeemInstruction<
   accounts: {
     wallet: TAccountMetas[0];
     aidProgram: TAccountMetas[1];
-    recipient: TAccountMetas[2];
-    vendor: TAccountMetas[3];
-    mint: TAccountMetas[4];
-    vault: TAccountMetas[5];
-    vendorToken: TAccountMetas[6];
-    tokenProgram: TAccountMetas[7];
+    cycle: TAccountMetas[2];
+    recipient: TAccountMetas[3];
+    vendor: TAccountMetas[4];
+    mint: TAccountMetas[5];
+    vault: TAccountMetas[6];
+    vendorToken: TAccountMetas[7];
+    tokenProgram: TAccountMetas[8];
   };
   data: RedeemInstructionData;
 };
@@ -570,12 +629,12 @@ export function parseRedeemInstruction<
     InstructionWithAccounts<TAccountMetas> &
     InstructionWithData<ReadonlyUint8Array>,
 ): ParsedRedeemInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 8) {
+  if (instruction.accounts.length < 9) {
     throw new SolanaError(
       SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS,
       {
         actualAccountMetas: instruction.accounts.length,
-        expectedAccountMetas: 8,
+        expectedAccountMetas: 9,
       },
     );
   }
@@ -590,6 +649,7 @@ export function parseRedeemInstruction<
     accounts: {
       wallet: getNextAccount(),
       aidProgram: getNextAccount(),
+      cycle: getNextAccount(),
       recipient: getNextAccount(),
       vendor: getNextAccount(),
       mint: getNextAccount(),

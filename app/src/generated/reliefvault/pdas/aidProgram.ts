@@ -17,7 +17,7 @@ import {
 } from "@solana/kit";
 
 export type AidProgramSeeds = {
-  authority: Address | HasAddress;
+  org: Address | HasAddress;
   programSeed: number | bigint;
 };
 
@@ -39,7 +39,7 @@ export async function findAidProgramPda(
       getBytesEncoder().encode(
         new Uint8Array([112, 114, 111, 103, 114, 97, 109]),
       ),
-      getAddressEncoder().encode(seeds.authority),
+      getAddressEncoder().encode(seeds.org),
       getU64Encoder().encode(seeds.programSeed),
     ],
   });

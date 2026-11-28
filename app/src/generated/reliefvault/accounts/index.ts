@@ -7,5 +7,8 @@
  */
 
 export * from "./aidProgram";
+export * from "./cycle";
+export * from "./org";
 export * from "./recipient";
+export * from "./role";
 export * from "./vendor";

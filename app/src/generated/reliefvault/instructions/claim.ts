@@ -13,11 +13,11 @@ import {
   getAddressEncoder,
   getBytesDecoder,
   getBytesEncoder,
-  getI64Decoder,
-  getI64Encoder,
   getProgramDerivedAddress,
   getStructDecoder,
   getStructEncoder,
+  getU32Decoder,
+  getU32Encoder,
   SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS,
   SolanaError,
   transformEncoder,
@@ -38,13 +38,14 @@ import {
 import {
   getAccountMetaFactory,
   getAddressFromResolvedInstructionAccount,
+  getNonNullResolvedInstructionInput,
   type InstructionAccountInput,
   type InstructionAccountInputAddress,
   type InstructionSignerInput,
   type ResolvedInstructionAccount,
   type ResolvedInstructionAccountMeta,
 } from "@solana/program-client-core";
-import { findRecipientPda } from "../pdas";
+import { findClaimCyclePda, findRecipientPda } from "../pdas";
 import { RELIEFVAULT_PROGRAM_ADDRESS } from "../programs";
 
 export const CLAIM_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([
@@ -59,7 +60,9 @@ export type ClaimInstruction<
   TProgram extends string = typeof RELIEFVAULT_PROGRAM_ADDRESS,
   TAccountWallet extends string | AccountMeta<string> = string,
   TAccountAidProgram extends string | AccountMeta<string> = string,
+  TAccountCycle extends string | AccountMeta<string> = string,
   TAccountRecipient extends string | AccountMeta<string> = string,
+  TAccountVoucherCycle extends string | AccountMeta<string> = string,
   TAccountMint extends string | AccountMeta<string> = string,
   TAccountVault extends string | AccountMeta<string> = string,
   TAccountRecipientToken extends string | AccountMeta<string> = string,
@@ -77,9 +80,15 @@ export type ClaimInstruction<
       TAccountAidProgram extends string
         ? WritableAccount<TAccountAidProgram>
         : TAccountAidProgram,
+      TAccountCycle extends string
+        ? WritableAccount<TAccountCycle>
+        : TAccountCycle,
       TAccountRecipient extends string
         ? WritableAccount<TAccountRecipient>
         : TAccountRecipient,
+      TAccountVoucherCycle extends string
+        ? WritableAccount<TAccountVoucherCycle>
+        : TAccountVoucherCycle,
       TAccountMint extends string
         ? ReadonlyAccount<TAccountMint>
         : TAccountMint,
@@ -98,16 +107,16 @@ export type ClaimInstruction<
 
 export type ClaimInstructionData = {
   discriminator: ReadonlyUint8Array;
-  cycle: bigint;
+  cycleIndex: number;
 };
 
-export type ClaimInstructionDataArgs = { cycle: number | bigint };
+export type ClaimInstructionDataArgs = { cycleIndex: number };
 
 export function getClaimInstructionDataEncoder(): FixedSizeEncoder<ClaimInstructionDataArgs> {
   return transformEncoder(
     getStructEncoder([
       ["discriminator", fixEncoderSize(getBytesEncoder(), 8)],
-      ["cycle", getI64Encoder()],
+      ["cycleIndex", getU32Encoder()],
     ]),
     (value) => ({ ...value, discriminator: CLAIM_DISCRIMINATOR }),
   );
@@ -116,7 +125,7 @@ export function getClaimInstructionDataEncoder(): FixedSizeEncoder<ClaimInstruct
 export function getClaimInstructionDataDecoder(): FixedSizeDecoder<ClaimInstructionData> {
   return getStructDecoder([
     ["discriminator", fixDecoderSize(getBytesDecoder(), 8)],
-    ["cycle", getI64Decoder()],
+    ["cycleIndex", getU32Decoder()],
   ]);
 }
 
@@ -133,7 +142,10 @@ export function getClaimInstructionDataCodec(): FixedSizeCodec<
 export type ClaimAsyncInput<
   TAccountWallet extends InstructionSignerInput = InstructionSignerInput,
   TAccountAidProgram extends InstructionAccountInput = InstructionAccountInput,
+  TAccountCycle extends InstructionAccountInput = InstructionAccountInput,
   TAccountRecipient extends InstructionAccountInput = InstructionAccountInput,
+  TAccountVoucherCycle extends InstructionAccountInput =
+    InstructionAccountInput,
   TAccountMint extends InstructionAccountInput = InstructionAccountInput,
   TAccountVault extends InstructionAccountInput = InstructionAccountInput,
   TAccountRecipientToken extends InstructionAccountInput =
@@ -144,19 +156,24 @@ export type ClaimAsyncInput<
   /** The enrolled recipient. Fees can be paid by a separate sponsor. */
   wallet: TAccountWallet;
   aidProgram: TAccountAidProgram;
+  cycle?: TAccountCycle;
   recipient?: TAccountRecipient;
+  /** The cycle of the recipient's previous unspent voucher, if any. */
+  voucherCycle?: TAccountVoucherCycle;
   mint: TAccountMint;
   vault?: TAccountVault;
   /** Required in cash mode only. */
   recipientToken?: TAccountRecipientToken;
   tokenProgram?: TAccountTokenProgram;
-  cycle: ClaimInstructionDataArgs["cycle"];
+  cycleIndex: ClaimInstructionDataArgs["cycleIndex"];
 };
 
 export async function getClaimInstructionAsync<
   TAccountWallet extends InstructionSignerInput,
   TAccountAidProgram extends InstructionAccountInput,
+  TAccountCycle extends InstructionAccountInput,
   TAccountRecipient extends InstructionAccountInput,
+  TAccountVoucherCycle extends InstructionAccountInput,
   TAccountMint extends InstructionAccountInput,
   TAccountVault extends InstructionAccountInput,
   TAccountRecipientToken extends InstructionAccountInput,
@@ -166,7 +183,9 @@ export async function getClaimInstructionAsync<
   input: ClaimAsyncInput<
     TAccountWallet,
     TAccountAidProgram,
+    TAccountCycle,
     TAccountRecipient,
+    TAccountVoucherCycle,
     TAccountMint,
     TAccountVault,
     TAccountRecipientToken,
@@ -187,8 +206,16 @@ export async function getClaimInstructionAsync<
       InstructionAccountInputAddress<TAccountAidProgram>
     >,
     ResolvedInstructionAccountMeta<
+      TAccountCycle,
+      InstructionAccountInputAddress<TAccountCycle>
+    >,
+    ResolvedInstructionAccountMeta<
       TAccountRecipient,
       InstructionAccountInputAddress<TAccountRecipient>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountVoucherCycle,
+      InstructionAccountInputAddress<TAccountVoucherCycle>
     >,
     ResolvedInstructionAccountMeta<
       TAccountMint,
@@ -227,8 +254,14 @@ export async function getClaimInstructionAsync<
       isSigner: false,
       isWritable: true,
     },
+    cycle: { value: input.cycle ?? null, isSigner: false, isWritable: true },
     recipient: {
       value: input.recipient ?? null,
+      isSigner: false,
+      isWritable: true,
+    },
+    voucherCycle: {
+      value: input.voucherCycle ?? null,
       isSigner: false,
       isWritable: true,
     },
@@ -254,6 +287,21 @@ export async function getClaimInstructionAsync<
   const args = { ...input };
 
   // Resolve default values.
+  if (!accounts.cycle.value) {
+    accounts.cycle.value = await findClaimCyclePda(
+      {
+        aidProgram: getAddressFromResolvedInstructionAccount(
+          "aidProgram",
+          accounts.aidProgram.value,
+        ),
+        cycleIndex: getNonNullResolvedInstructionInput(
+          "cycleIndex",
+          args.cycleIndex,
+        ),
+      },
+      { programAddress },
+    );
+  }
   if (!accounts.recipient.value) {
     accounts.recipient.value = await findRecipientPda(
       {
@@ -301,7 +349,9 @@ export async function getClaimInstructionAsync<
     accounts: [
       getAccountMeta("wallet", accounts.wallet),
       getAccountMeta("aidProgram", accounts.aidProgram),
+      getAccountMeta("cycle", accounts.cycle),
       getAccountMeta("recipient", accounts.recipient),
+      getAccountMeta("voucherCycle", accounts.voucherCycle),
       getAccountMeta("mint", accounts.mint),
       getAccountMeta("vault", accounts.vault),
       getAccountMeta("recipientToken", accounts.recipientToken),
@@ -322,8 +372,16 @@ export async function getClaimInstructionAsync<
       InstructionAccountInputAddress<TAccountAidProgram>
     >,
     ResolvedInstructionAccountMeta<
+      TAccountCycle,
+      InstructionAccountInputAddress<TAccountCycle>
+    >,
+    ResolvedInstructionAccountMeta<
       TAccountRecipient,
       InstructionAccountInputAddress<TAccountRecipient>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountVoucherCycle,
+      InstructionAccountInputAddress<TAccountVoucherCycle>
     >,
     ResolvedInstructionAccountMeta<
       TAccountMint,
@@ -347,7 +405,10 @@ export async function getClaimInstructionAsync<
 export type ClaimInput<
   TAccountWallet extends InstructionSignerInput = InstructionSignerInput,
   TAccountAidProgram extends InstructionAccountInput = InstructionAccountInput,
+  TAccountCycle extends InstructionAccountInput = InstructionAccountInput,
   TAccountRecipient extends InstructionAccountInput = InstructionAccountInput,
+  TAccountVoucherCycle extends InstructionAccountInput =
+    InstructionAccountInput,
   TAccountMint extends InstructionAccountInput = InstructionAccountInput,
   TAccountVault extends InstructionAccountInput = InstructionAccountInput,
   TAccountRecipientToken extends InstructionAccountInput =
@@ -358,19 +419,24 @@ export type ClaimInput<
   /** The enrolled recipient. Fees can be paid by a separate sponsor. */
   wallet: TAccountWallet;
   aidProgram: TAccountAidProgram;
+  cycle: TAccountCycle;
   recipient: TAccountRecipient;
+  /** The cycle of the recipient's previous unspent voucher, if any. */
+  voucherCycle?: TAccountVoucherCycle;
   mint: TAccountMint;
   vault: TAccountVault;
   /** Required in cash mode only. */
   recipientToken?: TAccountRecipientToken;
   tokenProgram?: TAccountTokenProgram;
-  cycle: ClaimInstructionDataArgs["cycle"];
+  cycleIndex: ClaimInstructionDataArgs["cycleIndex"];
 };
 
 export function getClaimInstruction<
   TAccountWallet extends InstructionSignerInput,
   TAccountAidProgram extends InstructionAccountInput,
+  TAccountCycle extends InstructionAccountInput,
   TAccountRecipient extends InstructionAccountInput,
+  TAccountVoucherCycle extends InstructionAccountInput,
   TAccountMint extends InstructionAccountInput,
   TAccountVault extends InstructionAccountInput,
   TAccountRecipientToken extends InstructionAccountInput,
@@ -380,7 +446,9 @@ export function getClaimInstruction<
   input: ClaimInput<
     TAccountWallet,
     TAccountAidProgram,
+    TAccountCycle,
     TAccountRecipient,
+    TAccountVoucherCycle,
     TAccountMint,
     TAccountVault,
     TAccountRecipientToken,
@@ -400,8 +468,16 @@ export function getClaimInstruction<
     InstructionAccountInputAddress<TAccountAidProgram>
   >,
   ResolvedInstructionAccountMeta<
+    TAccountCycle,
+    InstructionAccountInputAddress<TAccountCycle>
+  >,
+  ResolvedInstructionAccountMeta<
     TAccountRecipient,
     InstructionAccountInputAddress<TAccountRecipient>
+  >,
+  ResolvedInstructionAccountMeta<
+    TAccountVoucherCycle,
+    InstructionAccountInputAddress<TAccountVoucherCycle>
   >,
   ResolvedInstructionAccountMeta<
     TAccountMint,
@@ -439,8 +515,14 @@ export function getClaimInstruction<
       isSigner: false,
       isWritable: true,
     },
+    cycle: { value: input.cycle ?? null, isSigner: false, isWritable: true },
     recipient: {
       value: input.recipient ?? null,
+      isSigner: false,
+      isWritable: true,
+    },
+    voucherCycle: {
+      value: input.voucherCycle ?? null,
       isSigner: false,
       isWritable: true,
     },
@@ -475,7 +557,9 @@ export function getClaimInstruction<
     accounts: [
       getAccountMeta("wallet", accounts.wallet),
       getAccountMeta("aidProgram", accounts.aidProgram),
+      getAccountMeta("cycle", accounts.cycle),
       getAccountMeta("recipient", accounts.recipient),
+      getAccountMeta("voucherCycle", accounts.voucherCycle),
       getAccountMeta("mint", accounts.mint),
       getAccountMeta("vault", accounts.vault),
       getAccountMeta("recipientToken", accounts.recipientToken),
@@ -496,8 +580,16 @@ export function getClaimInstruction<
       InstructionAccountInputAddress<TAccountAidProgram>
     >,
     ResolvedInstructionAccountMeta<
+      TAccountCycle,
+      InstructionAccountInputAddress<TAccountCycle>
+    >,
+    ResolvedInstructionAccountMeta<
       TAccountRecipient,
       InstructionAccountInputAddress<TAccountRecipient>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountVoucherCycle,
+      InstructionAccountInputAddress<TAccountVoucherCycle>
     >,
     ResolvedInstructionAccountMeta<
       TAccountMint,
@@ -527,12 +619,15 @@ export type ParsedClaimInstruction<
     /** The enrolled recipient. Fees can be paid by a separate sponsor. */
     wallet: TAccountMetas[0];
     aidProgram: TAccountMetas[1];
-    recipient: TAccountMetas[2];
-    mint: TAccountMetas[3];
-    vault: TAccountMetas[4];
+    cycle: TAccountMetas[2];
+    recipient: TAccountMetas[3];
+    /** The cycle of the recipient's previous unspent voucher, if any. */
+    voucherCycle?: TAccountMetas[4] | undefined;
+    mint: TAccountMetas[5];
+    vault: TAccountMetas[6];
     /** Required in cash mode only. */
-    recipientToken?: TAccountMetas[5] | undefined;
-    tokenProgram: TAccountMetas[6];
+    recipientToken?: TAccountMetas[7] | undefined;
+    tokenProgram: TAccountMetas[8];
   };
   data: ClaimInstructionData;
 };
@@ -545,12 +640,12 @@ export function parseClaimInstruction<
     InstructionWithAccounts<TAccountMetas> &
     InstructionWithData<ReadonlyUint8Array>,
 ): ParsedClaimInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 7) {
+  if (instruction.accounts.length < 9) {
     throw new SolanaError(
       SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS,
       {
         actualAccountMetas: instruction.accounts.length,
-        expectedAccountMetas: 7,
+        expectedAccountMetas: 9,
       },
     );
   }
@@ -571,7 +666,9 @@ export function parseClaimInstruction<
     accounts: {
       wallet: getNextAccount(),
       aidProgram: getNextAccount(),
+      cycle: getNextAccount(),
       recipient: getNextAccount(),
+      voucherCycle: getNextOptionalAccount(),
       mint: getNextAccount(),
       vault: getNextAccount(),
       recipientToken: getNextOptionalAccount(),

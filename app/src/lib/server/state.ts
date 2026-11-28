@@ -1,6 +1,7 @@
 import "server-only";
 import {
   getBase58Decoder,
+  getBase58Encoder,
   getBase64Encoder,
   type Address,
   type Base58EncodedBytes,
@@ -11,49 +12,94 @@ import { TOKEN_PROGRAM_ADDRESS, findAssociatedTokenPda, getTokenDecoder } from "
 import {
   AID_PROGRAM_DISCRIMINATOR,
   CLAIMED_EVENT_DISCRIMINATOR,
+  CYCLE_APPROVED_EVENT_DISCRIMINATOR,
+  CYCLE_CLOSED_EVENT_DISCRIMINATOR,
+  CYCLE_PLANNED_EVENT_DISCRIMINATOR,
+  ENROLLED_EVENT_DISCRIMINATOR,
   FUNDED_EVENT_DISCRIMINATOR,
+  PROGRAM_CREATED_EVENT_DISCRIMINATOR,
   REDEEMED_EVENT_DISCRIMINATOR,
   REFUNDED_EVENT_DISCRIMINATOR,
+  ROLE_REVOKED_EVENT_DISCRIMINATOR,
+  ROLE_SET_EVENT_DISCRIMINATOR,
+  VENDOR_APPROVED_EVENT_DISCRIMINATOR,
+  VENDOR_PROPOSED_EVENT_DISCRIMINATOR,
+  VENDOR_REVOKED_EVENT_DISCRIMINATOR,
+  CycleStatus,
+  RoleKind,
+  VendorStatus,
+  findCyclePda,
+  findOrgPda,
+  findRecipientPda,
+  findRolePda,
+  findVendorPda,
   getAidProgramDecoder,
   getClaimedEventDecoder,
+  getCycleApprovedEventDecoder,
+  getCycleClosedEventDecoder,
+  getCycleDecoder,
+  getCyclePlannedEventDecoder,
+  getEnrolledEventDecoder,
   getFundedEventDecoder,
+  getProgramCreatedEventDecoder,
   getRecipientDecoder,
   getRedeemedEventDecoder,
   getRefundedEventDecoder,
+  getRoleDecoder,
+  getRoleRevokedEventDecoder,
+  getRoleSetEventDecoder,
+  getVendorApprovedEventDecoder,
   getVendorDecoder,
-  findRecipientPda,
-  findVendorPda,
+  getVendorProposedEventDecoder,
+  getVendorRevokedEventDecoder,
 } from "@/generated/reliefvault";
 import { PROGRAM_ID } from "@/lib/config";
+import { PARTIES, PARTY_INFO, RECIPIENTS, STAFF, VENDORS, type Party, type RoleName } from "@/lib/parties";
 import { rpc } from "./rpc";
-import { demoKeys, RECIPIENT_ROLES, ROLE_LABELS, ROLES, VENDOR_ROLES, type Role } from "./keys";
+import { demoKeys } from "./keys";
 import { errorFromLogs } from "./send";
 
 const b58 = getBase58Decoder();
+const b58enc = getBase58Encoder();
 const b64 = getBase64Encoder();
 const bytes58 = (b: ReadonlyUint8Array) => b58.decode(b) as Base58EncodedBytes;
 
-function eq(a: ReadonlyUint8Array, b: ReadonlyUint8Array) {
+function startsWith(a: ReadonlyUint8Array, b: ReadonlyUint8Array) {
   if (a.length < b.length) return false;
   for (let i = 0; i < b.length; i++) if (a[i] !== b[i]) return false;
   return true;
 }
 
-async function programAccounts(discriminator: ReadonlyUint8Array, field?: { offset: number; address: Address }) {
-  const filters: { memcmp: { offset: bigint; bytes: Base58EncodedBytes; encoding: "base58" } }[] = [
-    { memcmp: { offset: 0n, bytes: bytes58(discriminator), encoding: "base58" } },
-  ];
-  if (field) filters.push({ memcmp: { offset: BigInt(field.offset), bytes: field.address as unknown as Base58EncodedBytes, encoding: "base58" } });
-  const res = await rpc.getProgramAccounts(PROGRAM_ID, { encoding: "base64", filters, commitment: "confirmed" }).send();
-  return res.map((a) => ({ address: a.pubkey, data: b64.encode(a.account.data[0]) }));
-}
+const ROLE_NAME: Record<RoleKind, RoleName> = {
+  [RoleKind.ProgrammeManager]: "Programme manager",
+  [RoleKind.Finance]: "Finance",
+  [RoleKind.FieldOfficer]: "Field officer",
+};
+export type CycleStatusName = "Planned" | "Approved" | "Closed";
+export type VendorStatusName = "Proposed" | "Approved" | "Revoked";
+const CYCLE_STATUS: Record<CycleStatus, CycleStatusName> = { [CycleStatus.Planned]: "Planned", [CycleStatus.Approved]: "Approved", [CycleStatus.Closed]: "Closed" };
+const VENDOR_STATUS: Record<VendorStatus, VendorStatusName> = { [VendorStatus.Proposed]: "Proposed", [VendorStatus.Approved]: "Approved", [VendorStatus.Revoked]: "Revoked" };
 
-export type LedgerEntry =
-  | { kind: "redeemed"; signature: Signature; time: number | null; vendor: string; recipient: string; amount: string; cycle: number }
-  | { kind: "claimed"; signature: Signature; time: number | null; recipient: string; amount: string; cycle: number; voucher: boolean }
-  | { kind: "funded"; signature: Signature; time: number | null; funder: string; amount: string }
-  | { kind: "refunded"; signature: Signature; time: number | null; refundTo: string; amount: string }
-  | { kind: "rejected"; signature: Signature; time: number | null; instruction: string; error: string; signer: string | null };
+type Base = { signature: Signature; time: number | null };
+/** One row per on-chain event, plus one per rejected transaction. Addresses are raw. */
+export type LedgerEntry = Base &
+  (
+    | { kind: "redeemed"; vendor: string; recipient: string; amount: string; cycle: number }
+    | { kind: "claimed"; recipient: string; amount: string; cycle: number; voucher: boolean }
+    | { kind: "funded"; funder: string; amount: string }
+    | { kind: "refunded"; refundTo: string; amount: string }
+    | { kind: "programCreated"; actor: string; refundTo: string }
+    | { kind: "cyclePlanned"; actor: string; cycle: number; entitlement: string; opensTs: number; closesTs: number }
+    | { kind: "cycleApproved"; actor: string; cycle: number }
+    | { kind: "cycleClosed"; cycle: number; lapsed: string }
+    | { kind: "vendorProposed"; actor: string; vendor: string }
+    | { kind: "vendorApproved"; actor: string; vendor: string }
+    | { kind: "vendorRevoked"; actor: string; vendor: string }
+    | { kind: "enrolled"; actor: string; recipient: string }
+    | { kind: "roleSet"; key: string; role: RoleName }
+    | { kind: "roleRevoked"; key: string; role: RoleName }
+    | { kind: "rejected"; instruction: string; error: string; actor: string | null; cycle: number | null; accounts: string[] }
+  );
 
 // Confirmed transactions never change; cache their parsed entries per signature.
 const txCache = new Map<string, LedgerEntry[]>();
@@ -66,147 +112,277 @@ function ixName(logs: readonly string[]) {
   return "Unknown";
 }
 
-async function parseTx(signature: Signature, labels: Map<string, string>): Promise<LedgerEntry[]> {
+function decodeEvent(base: Base, data: ReadonlyUint8Array): LedgerEntry | null {
+  const is = (d: ReadonlyUint8Array) => startsWith(data, d);
+  if (is(REDEEMED_EVENT_DISCRIMINATOR)) {
+    const e = getRedeemedEventDecoder().decode(data);
+    return { ...base, kind: "redeemed", vendor: e.vendor, recipient: e.recipient, amount: e.amount.toString(), cycle: e.cycle };
+  }
+  if (is(CLAIMED_EVENT_DISCRIMINATOR)) {
+    const e = getClaimedEventDecoder().decode(data);
+    return { ...base, kind: "claimed", recipient: e.recipient, amount: e.amount.toString(), cycle: e.cycle, voucher: e.voucher };
+  }
+  if (is(FUNDED_EVENT_DISCRIMINATOR)) {
+    const e = getFundedEventDecoder().decode(data);
+    return { ...base, kind: "funded", funder: e.funder, amount: e.amount.toString() };
+  }
+  if (is(REFUNDED_EVENT_DISCRIMINATOR)) {
+    const e = getRefundedEventDecoder().decode(data);
+    return { ...base, kind: "refunded", refundTo: e.refundTo, amount: e.amount.toString() };
+  }
+  if (is(PROGRAM_CREATED_EVENT_DISCRIMINATOR)) {
+    const e = getProgramCreatedEventDecoder().decode(data);
+    return { ...base, kind: "programCreated", actor: e.createdBy, refundTo: e.refundTo };
+  }
+  if (is(CYCLE_PLANNED_EVENT_DISCRIMINATOR)) {
+    const e = getCyclePlannedEventDecoder().decode(data);
+    return { ...base, kind: "cyclePlanned", actor: e.plannedBy, cycle: e.index, entitlement: e.entitlement.toString(), opensTs: Number(e.opensTs), closesTs: Number(e.closesTs) };
+  }
+  if (is(CYCLE_APPROVED_EVENT_DISCRIMINATOR)) {
+    const e = getCycleApprovedEventDecoder().decode(data);
+    return { ...base, kind: "cycleApproved", actor: e.approvedBy, cycle: e.index };
+  }
+  if (is(CYCLE_CLOSED_EVENT_DISCRIMINATOR)) {
+    const e = getCycleClosedEventDecoder().decode(data);
+    return { ...base, kind: "cycleClosed", cycle: e.index, lapsed: e.lapsed.toString() };
+  }
+  if (is(VENDOR_PROPOSED_EVENT_DISCRIMINATOR)) {
+    const e = getVendorProposedEventDecoder().decode(data);
+    return { ...base, kind: "vendorProposed", actor: e.proposedBy, vendor: e.wallet };
+  }
+  if (is(VENDOR_APPROVED_EVENT_DISCRIMINATOR)) {
+    const e = getVendorApprovedEventDecoder().decode(data);
+    return { ...base, kind: "vendorApproved", actor: e.approvedBy, vendor: e.wallet };
+  }
+  if (is(VENDOR_REVOKED_EVENT_DISCRIMINATOR)) {
+    const e = getVendorRevokedEventDecoder().decode(data);
+    return { ...base, kind: "vendorRevoked", actor: e.revokedBy, vendor: e.wallet };
+  }
+  if (is(ENROLLED_EVENT_DISCRIMINATOR)) {
+    const e = getEnrolledEventDecoder().decode(data);
+    return { ...base, kind: "enrolled", actor: e.enrolledBy, recipient: e.wallet };
+  }
+  if (is(ROLE_SET_EVENT_DISCRIMINATOR)) {
+    const e = getRoleSetEventDecoder().decode(data);
+    return { ...base, kind: "roleSet", key: e.key, role: ROLE_NAME[e.kind] };
+  }
+  if (is(ROLE_REVOKED_EVENT_DISCRIMINATOR)) {
+    const e = getRoleRevokedEventDecoder().decode(data);
+    return { ...base, kind: "roleRevoked", key: e.key, role: ROLE_NAME[e.kind] };
+  }
+  return null;
+}
+
+async function parseTx(signature: Signature): Promise<LedgerEntry[]> {
   const hit = txCache.get(signature);
   if (hit) return hit;
   const tx = await rpc
     .getTransaction(signature, { maxSupportedTransactionVersion: 1, encoding: "json", commitment: "confirmed" })
     .send();
   if (!tx) return [];
-  const time = tx.blockTime ? Number(tx.blockTime) : null;
+  const base: Base = { signature, time: tx.blockTime ? Number(tx.blockTime) : null };
   const logs = tx.meta?.logMessages ?? [];
-  const label = (a: string) => labels.get(a) ?? a;
   const entries: LedgerEntry[] = [];
 
   if (tx.meta?.err) {
-    const keys = tx.transaction.message.accountKeys;
-    // Second signer is the acting party (first is the fee sponsor).
-    const signer = keys.length > 1 && tx.transaction.message.header.numRequiredSignatures > 1 ? label(keys[1]) : null;
-    entries.push({ kind: "rejected", signature, time, instruction: ixName(logs), error: errorFromLogs(logs) ?? "Failed", signer });
+    const msg = tx.transaction.message;
+    // The second signer is the acting party; the first is the fee sponsor.
+    const actor = msg.header.numRequiredSignatures > 1 ? msg.accountKeys[1] : null;
+    // Find our instruction to recover what it targeted: its accounts, and the cycle
+    // index for cycle instructions (a u32 right after the 8-byte discriminator).
+    const ix = msg.instructions.find((i) => msg.accountKeys[i.programIdIndex] === PROGRAM_ID);
+    const accounts = ix ? ix.accounts.map((a) => msg.accountKeys[a]) : [];
+    const name = ixName(logs);
+    let cycle: number | null = null;
+    if (ix && ["ApproveCycle", "CloseCycle", "Claim", "Redeem", "PlanCycle"].includes(name)) {
+      const data = b58enc.encode(ix.data);
+      if (data.length >= 12) cycle = data[8] | (data[9] << 8) | (data[10] << 16) | (data[11] << 24);
+    }
+    entries.push({ ...base, kind: "rejected", instruction: name, error: errorFromLogs(logs) ?? "Failed", actor, cycle, accounts });
   } else {
     for (const l of logs) {
       if (!l.startsWith("Program data: ")) continue;
-      const data = b64.encode(l.slice("Program data: ".length));
-      if (eq(data, REDEEMED_EVENT_DISCRIMINATOR)) {
-        const e = getRedeemedEventDecoder().decode(data);
-        entries.push({ kind: "redeemed", signature, time, vendor: label(e.vendor), recipient: label(e.recipient), amount: e.amount.toString(), cycle: Number(e.cycle) });
-      } else if (eq(data, CLAIMED_EVENT_DISCRIMINATOR)) {
-        const e = getClaimedEventDecoder().decode(data);
-        entries.push({ kind: "claimed", signature, time, recipient: label(e.recipient), amount: e.amount.toString(), cycle: Number(e.cycle), voucher: e.voucher });
-      } else if (eq(data, FUNDED_EVENT_DISCRIMINATOR)) {
-        const e = getFundedEventDecoder().decode(data);
-        entries.push({ kind: "funded", signature, time, funder: label(e.funder), amount: e.amount.toString() });
-      } else if (eq(data, REFUNDED_EVENT_DISCRIMINATOR)) {
-        const e = getRefundedEventDecoder().decode(data);
-        entries.push({ kind: "refunded", signature, time, refundTo: label(e.refundTo), amount: e.amount.toString() });
-      }
+      const e = decodeEvent(base, b64.encode(l.slice("Program data: ".length)));
+      if (e) entries.push(e);
     }
   }
   txCache.set(signature, entries);
   return entries;
 }
 
+async function latestProgram(org: Address) {
+  // AidProgram.org sits right after the 8-byte discriminator.
+  const filters = [
+    { memcmp: { offset: 0n, bytes: bytes58(AID_PROGRAM_DISCRIMINATOR), encoding: "base58" as const } },
+    { memcmp: { offset: 8n, bytes: org as unknown as Base58EncodedBytes, encoding: "base58" as const } },
+  ];
+  const res = await rpc.getProgramAccounts(PROGRAM_ID, { encoding: "base64", filters, commitment: "confirmed" }).send();
+  return res
+    .map((a) => ({ address: a.pubkey, ...getAidProgramDecoder().decode(b64.encode(a.account.data[0])) }))
+    .sort((a, b) => Number(b.createdTs - a.createdTs))[0];
+}
+
+async function parseSignatures(list: Signature[]) {
+  // Small batches stay inside public RPC limits.
+  const out: LedgerEntry[] = [];
+  for (let i = 0; i < list.length; i += 6) {
+    const chunk = await Promise.all(list.slice(i, i + 6).map(parseTx));
+    chunk.forEach((c) => out.push(...c));
+  }
+  return out;
+}
+
 async function readState() {
   const { signers, mint } = await demoKeys();
-  const sponsor = signers.sponsor.address;
-  const labels = new Map<string, string>(ROLES.map((r) => [signers[r].address, ROLE_LABELS[r]]));
-  const roleOf = (a: string) => ROLES.find((r) => signers[r].address === a) ?? null;
+  const addr = (p: Party) => signers[p].address;
+  const [org] = await findOrgPda({ admin: addr("admin") });
 
   const slotTime = await rpc.getBlockTime(await rpc.getSlot({ commitment: "confirmed" }).send()).send();
   const now = Number(slotTime ?? Math.floor(Date.now() / 1000));
 
-  // Latest programme run by the demo NGO (authority field at offset 8).
-  const progs = (await programAccounts(AID_PROGRAM_DISCRIMINATOR, { offset: 8, address: sponsor }))
-    .map((a) => ({ address: a.address, ...getAidProgramDecoder().decode(a.data) }))
-    .sort((a, b) => Number(b.startTs - a.startTs));
-  const p = progs[0];
+  const p = await latestProgram(org);
+  const rolePdas = await Promise.all(STAFF.map(async (s) => (await findRolePda({ org, manager: addr(s) }))[0]));
 
   const base = {
     now,
     programId: PROGRAM_ID,
     mint,
-    roles: Object.fromEntries(ROLES.map((r) => [r, { address: signers[r].address, label: ROLE_LABELS[r] }])) as unknown as Record<Role, { address: string; label: string }>,
-    recipientRoles: RECIPIENT_ROLES,
-    vendorRoles: VENDOR_ROLES,
+    org,
+    parties: Object.fromEntries(PARTIES.map((x) => [x, { address: addr(x), ...PARTY_INFO[x] }])) as unknown as Record<
+      Party,
+      { address: string; name: string; title: string }
+    >,
   };
-  if (!p) return { ...base, program: null };
 
-  // Recipient and vendor PDAs come from known seeds, so one getMultipleAccounts call
-  // replaces two getProgramAccounts scans and the per-wallet token reads. Public devnet
-  // rate-limits getProgramAccounts hard enough that the scans failed most polls.
-  const ataOf = async (owner: Address) => (await findAssociatedTokenPda({ owner, mint: p.mint, tokenProgram: TOKEN_PROGRAM_ADDRESS }))[0];
-  const balanceRoles = [...RECIPIENT_ROLES, ...VENDOR_ROLES, "donor" as const];
-  const vault = await ataOf(p.address);
-  const recPdas = await Promise.all(RECIPIENT_ROLES.map(async (r) => (await findRecipientPda({ aidProgram: p.address, wallet: signers[r].address }))[0]));
-  const venPdas = await Promise.all(VENDOR_ROLES.map(async (r) => (await findVendorPda({ aidProgram: p.address, wallet: signers[r].address }))[0]));
-  const balAtas = await Promise.all(balanceRoles.map((r) => ataOf(signers[r].address)));
-  const keys = [...recPdas, ...venPdas, vault, ...balAtas];
-  const [multi, sigs] = await Promise.all([
+  // Every account we need comes from known seeds, so one getMultipleAccounts call
+  // replaces program-wide scans. Public devnet rate-limits getProgramAccounts hard.
+  const ataOf = async (owner: Address, m: Address) => (await findAssociatedTokenPda({ owner, mint: m, tokenProgram: TOKEN_PROGRAM_ADDRESS }))[0];
+  const balanceParties = [...RECIPIENTS, ...VENDORS, "donor" as const];
+  const programMint = p?.mint ?? (mint as Address);
+  const vault = p ? await ataOf(p.address, programMint) : null;
+  const cycleCount = p ? p.cycleCount : 0;
+  const cyclePdas = p ? await Promise.all(Array.from({ length: cycleCount }, async (_, i) => (await findCyclePda({ aidProgram: p.address, index: i }))[0])) : [];
+  const recPdas = p ? await Promise.all(RECIPIENTS.map(async (r) => (await findRecipientPda({ aidProgram: p.address, wallet: addr(r) }))[0])) : [];
+  const venPdas = p ? await Promise.all(VENDORS.map(async (v) => (await findVendorPda({ aidProgram: p.address, wallet: addr(v) }))[0])) : [];
+  const balAtas = await Promise.all(balanceParties.map((x) => ataOf(addr(x), programMint)));
+
+  const groups = [rolePdas, cyclePdas, recPdas, venPdas, vault ? [vault] : [], balAtas];
+  const keys = groups.flat();
+  const [multi, progSigs, orgSigs] = await Promise.all([
     rpc.getMultipleAccounts(keys, { encoding: "base64", commitment: "confirmed" }).send(),
-    rpc.getSignaturesForAddress(p.address, { limit: 60, commitment: "confirmed" }).send(),
+    p ? rpc.getSignaturesForAddress(p.address, { limit: 100, commitment: "confirmed" }).send() : Promise.resolve([]),
+    rpc.getSignaturesForAddress(org, { limit: 30, commitment: "confirmed" }).send(),
   ]);
-  const accs = multi.value.map((a, i) => (a ? { address: keys[i], data: b64.encode(a.data[0]) } : null));
-  const recAccs = accs.slice(0, recPdas.length).filter((a) => a !== null);
-  const venAccs = accs.slice(recPdas.length, recPdas.length + venPdas.length).filter((a) => a !== null);
-  const tokenDecoder = getTokenDecoder();
-  const vaultAcc = accs[recPdas.length + venPdas.length];
-  const balAccs = accs.slice(recPdas.length + venPdas.length + 1);
+  const accs = multi.value.map((a) => (a ? b64.encode(a.data[0]) : null));
+  const take = (() => {
+    let i = 0;
+    return (n: number) => accs.slice(i, (i += n));
+  })();
+  const [roleAccs, cycleAccs, recAccs, venAccs, vaultAccs, balAccs] = groups.map((g) => take(g.length));
+  const token = getTokenDecoder();
 
-  const recipients = recAccs.map((a) => {
-    const r = getRecipientDecoder().decode(a.data);
+  const staff = STAFF.map((s, i) => {
+    const data = roleAccs[i];
+    const r = data ? getRoleDecoder().decode(data) : null;
     return {
-      address: a.address,
-      wallet: r.wallet,
-      role: roleOf(r.wallet),
-      label: labels.get(r.wallet) ?? r.wallet,
-      active: r.active,
-      lastClaimedCycle: Number(r.lastClaimedCycle),
-      totalClaimed: r.totalClaimed.toString(),
-      voucherBalance: r.voucherBalance.toString(),
-      voucherCycle: Number(r.voucherCycle),
-    };
-  });
-  const vendors = venAccs.map((a) => {
-    const v = getVendorDecoder().decode(a.data);
-    return {
-      address: a.address,
-      wallet: v.wallet,
-      role: roleOf(v.wallet),
-      label: labels.get(v.wallet) ?? v.wallet,
-      approved: v.approved,
-      totalRedeemed: v.totalRedeemed.toString(),
-      redemptionCount: Number(v.redemptionCount),
+      party: s,
+      address: addr(s),
+      role: r ? ROLE_NAME[r.kind] : null,
+      active: r ? r.active : false,
+      grantedTs: r ? Number(r.grantedTs) : null,
     };
   });
 
-  // Parse transactions in small batches to stay inside public RPC limits.
-  const ledger: LedgerEntry[] = [];
-  const list = sigs.map((s) => s.signature);
-  for (let i = 0; i < list.length; i += 6) {
-    const chunk = await Promise.all(list.slice(i, i + 6).map((s) => parseTx(s, labels)));
-    chunk.forEach((c) => ledger.push(...c));
-  }
+  // Rejected transactions that touched no program account (e.g. a key with no Role
+  // PDA) still list the program, so program signatures cover them. Org signatures
+  // add role grants and revocations.
+  const seen = new Set<string>();
+  const allSigs = [...progSigs, ...orgSigs]
+    .filter((s) => (seen.has(s.signature) ? false : (seen.add(s.signature), true)))
+    .sort((a, b) => Number((b.blockTime ?? 0n) - (a.blockTime ?? 0n)))
+    .map((s) => s.signature);
+  const ledger = await parseSignatures(allSigs);
 
-  const balances = balanceRoles.map((r, i) => {
-    const a = balAccs[i];
-    return [r, a ? tokenDecoder.decode(a.data).amount.toString() : "0"] as const;
+  const balances = Object.fromEntries(
+    balanceParties.map((x, i) => [x, balAccs[i] ? token.decode(balAccs[i]!).amount.toString() : "0"]),
+  ) as Record<string, string>;
+
+  if (!p || !vault) return { ...base, staff, program: null, cycles: [], recipients: [], vendors: [], ledger, balances };
+
+  const cycles = cycleAccs.flatMap((data, i) => {
+    if (!data) return [];
+    const c = getCycleDecoder().decode(data);
+    return [
+      {
+        index: c.index,
+        address: cyclePdas[i],
+        entitlement: c.entitlement.toString(),
+        opensTs: Number(c.opensTs),
+        closesTs: Number(c.closesTs),
+        status: CYCLE_STATUS[c.status],
+        plannedBy: c.plannedBy,
+        approvedBy: c.status === CycleStatus.Planned ? null : c.approvedBy,
+        totalIssued: c.totalIssued.toString(),
+        totalRedeemed: c.totalRedeemed.toString(),
+        released: c.released.toString(),
+        claimCount: c.claimCount,
+        redemptionCount: c.redemptionCount,
+      },
+    ];
+  });
+
+  const recipients = recAccs.flatMap((data, i) => {
+    if (!data) return [];
+    const r = getRecipientDecoder().decode(data);
+    return [
+      {
+        party: RECIPIENTS[i],
+        address: recPdas[i],
+        wallet: r.wallet,
+        active: r.active,
+        enrolledBy: r.enrolledBy,
+        lastClaimedCycle: Number(r.lastClaimedCycle),
+        totalClaimed: r.totalClaimed.toString(),
+        voucherBalance: r.voucherBalance.toString(),
+        voucherCycle: Number(r.voucherCycle),
+      },
+    ];
+  });
+
+  const vendors = venAccs.flatMap((data, i) => {
+    if (!data) return [];
+    const v = getVendorDecoder().decode(data);
+    return [
+      {
+        party: VENDORS[i],
+        address: venPdas[i],
+        wallet: v.wallet,
+        status: VENDOR_STATUS[v.status],
+        proposedBy: v.proposedBy,
+        approvedBy: v.status === VendorStatus.Proposed ? null : v.approvedBy,
+        totalRedeemed: v.totalRedeemed.toString(),
+        redemptionCount: Number(v.redemptionCount),
+      },
+    ];
   });
 
   return {
     ...base,
+    staff,
     program: {
       address: p.address,
       vault,
-      vaultBalance: vaultAcc ? tokenDecoder.decode(vaultAcc.data).amount.toString() : "0",
+      vaultBalance: vaultAccs[0] ? token.decode(vaultAccs[0]).amount.toString() : "0",
       refundTo: p.refundTo,
-      refundToLabel: labels.get(p.refundTo) ?? p.refundTo,
-      entitlement: p.entitlementPerCycle.toString(),
-      cycleLength: Number(p.cycleLengthSecs),
-      startTs: Number(p.startTs),
+      createdBy: p.createdBy,
+      createdTs: Number(p.createdTs),
       endTs: Number(p.endTs),
       grace: Number(p.graceSecs),
       voucherMode: p.voucherMode,
       closed: p.closed,
+      cycleCount: p.cycleCount,
+      recipientCount: Number(p.recipientCount),
+      activeRecipients: Number(p.activeRecipients),
       totals: {
         funded: p.totalFunded.toString(),
         claimed: p.totalClaimed.toString(),
@@ -215,10 +391,11 @@ async function readState() {
         outstandingVouchers: p.outstandingVouchers.toString(),
       },
     },
+    cycles,
     recipients,
     vendors,
     ledger,
-    balances: Object.fromEntries(balances) as Record<string, string>,
+    balances,
   };
 }
 
@@ -243,3 +420,8 @@ export function invalidateState() {
 }
 
 export type AppState = Awaited<ReturnType<typeof readState>>;
+export type ProgramState = NonNullable<AppState["program"]>;
+export type CycleState = AppState["cycles"][number];
+export type RecipientState = AppState["recipients"][number];
+export type VendorState = AppState["vendors"][number];
+export type StaffState = AppState["staff"][number];

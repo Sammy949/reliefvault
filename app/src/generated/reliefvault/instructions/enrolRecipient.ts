@@ -30,6 +30,7 @@ import {
   type InstructionWithAccounts,
   type InstructionWithData,
   type ReadonlyAccount,
+  type ReadonlySignerAccount,
   type ReadonlyUint8Array,
   type WritableAccount,
   type WritableSignerAccount,
@@ -59,7 +60,9 @@ export function getEnrolRecipientDiscriminatorBytes(): ReadonlyUint8Array {
 
 export type EnrolRecipientInstruction<
   TProgram extends string = typeof RELIEFVAULT_PROGRAM_ADDRESS,
-  TAccountAuthority extends string | AccountMeta<string> = string,
+  TAccountPayer extends string | AccountMeta<string> = string,
+  TAccountOfficer extends string | AccountMeta<string> = string,
+  TAccountRole extends string | AccountMeta<string> = string,
   TAccountAidProgram extends string | AccountMeta<string> = string,
   TAccountRecipient extends string | AccountMeta<string> = string,
   TAccountSystemProgram extends string | AccountMeta<string> =
@@ -69,10 +72,17 @@ export type EnrolRecipientInstruction<
   InstructionWithData<ReadonlyUint8Array> &
   InstructionWithAccounts<
     [
-      TAccountAuthority extends string
-        ? WritableSignerAccount<TAccountAuthority> &
-            AccountSignerMeta<TAccountAuthority>
-        : TAccountAuthority,
+      TAccountPayer extends string
+        ? WritableSignerAccount<TAccountPayer> &
+            AccountSignerMeta<TAccountPayer>
+        : TAccountPayer,
+      TAccountOfficer extends string
+        ? ReadonlySignerAccount<TAccountOfficer> &
+            AccountSignerMeta<TAccountOfficer>
+        : TAccountOfficer,
+      TAccountRole extends string
+        ? ReadonlyAccount<TAccountRole>
+        : TAccountRole,
       TAccountAidProgram extends string
         ? WritableAccount<TAccountAidProgram>
         : TAccountAidProgram,
@@ -123,13 +133,17 @@ export function getEnrolRecipientInstructionDataCodec(): FixedSizeCodec<
 }
 
 export type EnrolRecipientAsyncInput<
-  TAccountAuthority extends InstructionSignerInput = InstructionSignerInput,
+  TAccountPayer extends InstructionSignerInput = InstructionSignerInput,
+  TAccountOfficer extends InstructionSignerInput = InstructionSignerInput,
+  TAccountRole extends InstructionAccountInput = InstructionAccountInput,
   TAccountAidProgram extends InstructionAccountInput = InstructionAccountInput,
   TAccountRecipient extends InstructionAccountInput = InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput =
     InstructionAccountInput,
 > = {
-  authority: TAccountAuthority;
+  payer: TAccountPayer;
+  officer: TAccountOfficer;
+  role: TAccountRole;
   aidProgram: TAccountAidProgram;
   recipient?: TAccountRecipient;
   systemProgram?: TAccountSystemProgram;
@@ -137,14 +151,18 @@ export type EnrolRecipientAsyncInput<
 };
 
 export async function getEnrolRecipientInstructionAsync<
-  TAccountAuthority extends InstructionSignerInput,
+  TAccountPayer extends InstructionSignerInput,
+  TAccountOfficer extends InstructionSignerInput,
+  TAccountRole extends InstructionAccountInput,
   TAccountAidProgram extends InstructionAccountInput,
   TAccountRecipient extends InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput,
   TProgramAddress extends Address = typeof RELIEFVAULT_PROGRAM_ADDRESS,
 >(
   input: EnrolRecipientAsyncInput<
-    TAccountAuthority,
+    TAccountPayer,
+    TAccountOfficer,
+    TAccountRole,
     TAccountAidProgram,
     TAccountRecipient,
     TAccountSystemProgram
@@ -156,8 +174,16 @@ export async function getEnrolRecipientInstructionAsync<
   EnrolRecipientInstruction<
     TProgramAddress,
     ResolvedInstructionAccountMeta<
-      TAccountAuthority,
-      InstructionAccountInputAddress<TAccountAuthority>
+      TAccountPayer,
+      InstructionAccountInputAddress<TAccountPayer>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountOfficer,
+      InstructionAccountInputAddress<TAccountOfficer>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountRole,
+      InstructionAccountInputAddress<TAccountRole>
     >,
     ResolvedInstructionAccountMeta<
       TAccountAidProgram,
@@ -186,11 +212,13 @@ export async function getEnrolRecipientInstructionAsync<
 
   // Original accounts.
   const originalAccounts = {
-    authority: {
-      value: input.authority ?? null,
+    payer: { value: input.payer ?? null, isSigner: true, isWritable: true },
+    officer: {
+      value: input.officer ?? null,
       isSigner: true,
-      isWritable: true,
+      isWritable: false,
     },
+    role: { value: input.role ?? null, isSigner: false, isWritable: false },
     aidProgram: {
       value: input.aidProgram ?? null,
       isSigner: false,
@@ -235,7 +263,9 @@ export async function getEnrolRecipientInstructionAsync<
 
   return Object.freeze({
     accounts: [
-      getAccountMeta("authority", accounts.authority),
+      getAccountMeta("payer", accounts.payer),
+      getAccountMeta("officer", accounts.officer),
+      getAccountMeta("role", accounts.role),
       getAccountMeta("aidProgram", accounts.aidProgram),
       getAccountMeta("recipient", accounts.recipient),
       getAccountMeta("systemProgram", accounts.systemProgram),
@@ -247,8 +277,16 @@ export async function getEnrolRecipientInstructionAsync<
   } as EnrolRecipientInstruction<
     TProgramAddress,
     ResolvedInstructionAccountMeta<
-      TAccountAuthority,
-      InstructionAccountInputAddress<TAccountAuthority>
+      TAccountPayer,
+      InstructionAccountInputAddress<TAccountPayer>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountOfficer,
+      InstructionAccountInputAddress<TAccountOfficer>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountRole,
+      InstructionAccountInputAddress<TAccountRole>
     >,
     ResolvedInstructionAccountMeta<
       TAccountAidProgram,
@@ -266,13 +304,17 @@ export async function getEnrolRecipientInstructionAsync<
 }
 
 export type EnrolRecipientInput<
-  TAccountAuthority extends InstructionSignerInput = InstructionSignerInput,
+  TAccountPayer extends InstructionSignerInput = InstructionSignerInput,
+  TAccountOfficer extends InstructionSignerInput = InstructionSignerInput,
+  TAccountRole extends InstructionAccountInput = InstructionAccountInput,
   TAccountAidProgram extends InstructionAccountInput = InstructionAccountInput,
   TAccountRecipient extends InstructionAccountInput = InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput =
     InstructionAccountInput,
 > = {
-  authority: TAccountAuthority;
+  payer: TAccountPayer;
+  officer: TAccountOfficer;
+  role: TAccountRole;
   aidProgram: TAccountAidProgram;
   recipient: TAccountRecipient;
   systemProgram?: TAccountSystemProgram;
@@ -280,14 +322,18 @@ export type EnrolRecipientInput<
 };
 
 export function getEnrolRecipientInstruction<
-  TAccountAuthority extends InstructionSignerInput,
+  TAccountPayer extends InstructionSignerInput,
+  TAccountOfficer extends InstructionSignerInput,
+  TAccountRole extends InstructionAccountInput,
   TAccountAidProgram extends InstructionAccountInput,
   TAccountRecipient extends InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput,
   TProgramAddress extends Address = typeof RELIEFVAULT_PROGRAM_ADDRESS,
 >(
   input: EnrolRecipientInput<
-    TAccountAuthority,
+    TAccountPayer,
+    TAccountOfficer,
+    TAccountRole,
     TAccountAidProgram,
     TAccountRecipient,
     TAccountSystemProgram
@@ -298,8 +344,16 @@ export function getEnrolRecipientInstruction<
 ): EnrolRecipientInstruction<
   TProgramAddress,
   ResolvedInstructionAccountMeta<
-    TAccountAuthority,
-    InstructionAccountInputAddress<TAccountAuthority>
+    TAccountPayer,
+    InstructionAccountInputAddress<TAccountPayer>
+  >,
+  ResolvedInstructionAccountMeta<
+    TAccountOfficer,
+    InstructionAccountInputAddress<TAccountOfficer>
+  >,
+  ResolvedInstructionAccountMeta<
+    TAccountRole,
+    InstructionAccountInputAddress<TAccountRole>
   >,
   ResolvedInstructionAccountMeta<
     TAccountAidProgram,
@@ -327,11 +381,13 @@ export function getEnrolRecipientInstruction<
 
   // Original accounts.
   const originalAccounts = {
-    authority: {
-      value: input.authority ?? null,
+    payer: { value: input.payer ?? null, isSigner: true, isWritable: true },
+    officer: {
+      value: input.officer ?? null,
       isSigner: true,
-      isWritable: true,
+      isWritable: false,
     },
+    role: { value: input.role ?? null, isSigner: false, isWritable: false },
     aidProgram: {
       value: input.aidProgram ?? null,
       isSigner: false,
@@ -364,7 +420,9 @@ export function getEnrolRecipientInstruction<
 
   return Object.freeze({
     accounts: [
-      getAccountMeta("authority", accounts.authority),
+      getAccountMeta("payer", accounts.payer),
+      getAccountMeta("officer", accounts.officer),
+      getAccountMeta("role", accounts.role),
       getAccountMeta("aidProgram", accounts.aidProgram),
       getAccountMeta("recipient", accounts.recipient),
       getAccountMeta("systemProgram", accounts.systemProgram),
@@ -376,8 +434,16 @@ export function getEnrolRecipientInstruction<
   } as EnrolRecipientInstruction<
     TProgramAddress,
     ResolvedInstructionAccountMeta<
-      TAccountAuthority,
-      InstructionAccountInputAddress<TAccountAuthority>
+      TAccountPayer,
+      InstructionAccountInputAddress<TAccountPayer>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountOfficer,
+      InstructionAccountInputAddress<TAccountOfficer>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountRole,
+      InstructionAccountInputAddress<TAccountRole>
     >,
     ResolvedInstructionAccountMeta<
       TAccountAidProgram,
@@ -400,10 +466,12 @@ export type ParsedEnrolRecipientInstruction<
 > = {
   programAddress: Address<TProgram>;
   accounts: {
-    authority: TAccountMetas[0];
-    aidProgram: TAccountMetas[1];
-    recipient: TAccountMetas[2];
-    systemProgram: TAccountMetas[3];
+    payer: TAccountMetas[0];
+    officer: TAccountMetas[1];
+    role: TAccountMetas[2];
+    aidProgram: TAccountMetas[3];
+    recipient: TAccountMetas[4];
+    systemProgram: TAccountMetas[5];
   };
   data: EnrolRecipientInstructionData;
 };
@@ -416,12 +484,12 @@ export function parseEnrolRecipientInstruction<
     InstructionWithAccounts<TAccountMetas> &
     InstructionWithData<ReadonlyUint8Array>,
 ): ParsedEnrolRecipientInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 4) {
+  if (instruction.accounts.length < 6) {
     throw new SolanaError(
       SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS,
       {
         actualAccountMetas: instruction.accounts.length,
-        expectedAccountMetas: 4,
+        expectedAccountMetas: 6,
       },
     );
   }
@@ -434,7 +502,9 @@ export function parseEnrolRecipientInstruction<
   return {
     programAddress: instruction.programAddress,
     accounts: {
-      authority: getNextAccount(),
+      payer: getNextAccount(),
+      officer: getNextAccount(),
+      role: getNextAccount(),
       aidProgram: getNextAccount(),
       recipient: getNextAccount(),
       systemProgram: getNextAccount(),

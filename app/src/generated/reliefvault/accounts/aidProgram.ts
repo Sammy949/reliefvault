@@ -25,6 +25,8 @@ import {
   getI64Encoder,
   getStructDecoder,
   getStructEncoder,
+  getU32Decoder,
+  getU32Encoder,
   getU64Decoder,
   getU64Encoder,
   getU8Decoder,
@@ -57,45 +59,47 @@ export function getAidProgramDiscriminatorBytes(): ReadonlyUint8Array {
 
 export type AidProgram = {
   discriminator: ReadonlyUint8Array;
-  authority: Address;
+  org: Address;
+  createdBy: Address;
   mint: Address;
   refundTo: Address;
   programSeed: bigint;
-  entitlementPerCycle: bigint;
-  cycleLengthSecs: bigint;
-  startTs: bigint;
+  createdTs: bigint;
   endTs: bigint;
   graceSecs: bigint;
   voucherMode: boolean;
   closed: boolean;
+  cycleCount: number;
   recipientCount: bigint;
+  activeRecipients: bigint;
   totalFunded: bigint;
   totalClaimed: bigint;
   totalRedeemed: bigint;
   totalRefunded: bigint;
-  /** Voucher value issued but not yet redeemed (voucher mode). Reserved in the vault. */
+  /** Voucher value issued but not yet redeemed or lapsed. Reserved in the vault. */
   outstandingVouchers: bigint;
   bump: number;
 };
 
 export type AidProgramArgs = {
-  authority: Address | HasAddress;
+  org: Address | HasAddress;
+  createdBy: Address | HasAddress;
   mint: Address | HasAddress;
   refundTo: Address | HasAddress;
   programSeed: number | bigint;
-  entitlementPerCycle: number | bigint;
-  cycleLengthSecs: number | bigint;
-  startTs: number | bigint;
+  createdTs: number | bigint;
   endTs: number | bigint;
   graceSecs: number | bigint;
   voucherMode: boolean;
   closed: boolean;
+  cycleCount: number;
   recipientCount: number | bigint;
+  activeRecipients: number | bigint;
   totalFunded: number | bigint;
   totalClaimed: number | bigint;
   totalRedeemed: number | bigint;
   totalRefunded: number | bigint;
-  /** Voucher value issued but not yet redeemed (voucher mode). Reserved in the vault. */
+  /** Voucher value issued but not yet redeemed or lapsed. Reserved in the vault. */
   outstandingVouchers: number | bigint;
   bump: number;
 };
@@ -105,18 +109,19 @@ export function getAidProgramEncoder(): FixedSizeEncoder<AidProgramArgs> {
   return transformEncoder(
     getStructEncoder([
       ["discriminator", fixEncoderSize(getBytesEncoder(), 8)],
-      ["authority", getAddressEncoder()],
+      ["org", getAddressEncoder()],
+      ["createdBy", getAddressEncoder()],
       ["mint", getAddressEncoder()],
       ["refundTo", getAddressEncoder()],
       ["programSeed", getU64Encoder()],
-      ["entitlementPerCycle", getU64Encoder()],
-      ["cycleLengthSecs", getI64Encoder()],
-      ["startTs", getI64Encoder()],
+      ["createdTs", getI64Encoder()],
       ["endTs", getI64Encoder()],
       ["graceSecs", getI64Encoder()],
       ["voucherMode", getBooleanEncoder()],
       ["closed", getBooleanEncoder()],
+      ["cycleCount", getU32Encoder()],
       ["recipientCount", getU64Encoder()],
+      ["activeRecipients", getU64Encoder()],
       ["totalFunded", getU64Encoder()],
       ["totalClaimed", getU64Encoder()],
       ["totalRedeemed", getU64Encoder()],
@@ -132,18 +137,19 @@ export function getAidProgramEncoder(): FixedSizeEncoder<AidProgramArgs> {
 export function getAidProgramDecoder(): FixedSizeDecoder<AidProgram> {
   return getStructDecoder([
     ["discriminator", fixDecoderSize(getBytesDecoder(), 8)],
-    ["authority", getAddressDecoder()],
+    ["org", getAddressDecoder()],
+    ["createdBy", getAddressDecoder()],
     ["mint", getAddressDecoder()],
     ["refundTo", getAddressDecoder()],
     ["programSeed", getU64Decoder()],
-    ["entitlementPerCycle", getU64Decoder()],
-    ["cycleLengthSecs", getI64Decoder()],
-    ["startTs", getI64Decoder()],
+    ["createdTs", getI64Decoder()],
     ["endTs", getI64Decoder()],
     ["graceSecs", getI64Decoder()],
     ["voucherMode", getBooleanDecoder()],
     ["closed", getBooleanDecoder()],
+    ["cycleCount", getU32Decoder()],
     ["recipientCount", getU64Decoder()],
+    ["activeRecipients", getU64Decoder()],
     ["totalFunded", getU64Decoder()],
     ["totalClaimed", getU64Decoder()],
     ["totalRedeemed", getU64Decoder()],
@@ -231,5 +237,5 @@ export async function fetchAllMaybeAidProgram(
 }
 
 export function getAidProgramSize(): number {
-  return 203;
+  return 231;
 }

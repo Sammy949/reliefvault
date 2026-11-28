@@ -37,11 +37,16 @@ export function getEnrolledEventDiscriminatorBytes(): ReadonlyUint8Array {
   );
 }
 
-export type EnrolledEvent = { aidProgram: Address; wallet: Address };
+export type EnrolledEvent = {
+  aidProgram: Address;
+  wallet: Address;
+  enrolledBy: Address;
+};
 
 export type EnrolledEventArgs = {
   aidProgram: Address | HasAddress;
   wallet: Address | HasAddress;
+  enrolledBy: Address | HasAddress;
 };
 
 /** Gets the encoder for {@link EnrolledEventArgs} event data. */
@@ -50,6 +55,7 @@ export function getEnrolledEventEncoder(): FixedSizeEncoder<EnrolledEventArgs> {
     getStructEncoder([
       ["aidProgram", getAddressEncoder()],
       ["wallet", getAddressEncoder()],
+      ["enrolledBy", getAddressEncoder()],
     ]),
     [getConstantEncoder(ENROLLED_EVENT_DISCRIMINATOR)],
   );
@@ -61,6 +67,7 @@ export function getEnrolledEventDecoder(): FixedSizeDecoder<EnrolledEvent> {
     getStructDecoder([
       ["aidProgram", getAddressDecoder()],
       ["wallet", getAddressDecoder()],
+      ["enrolledBy", getAddressDecoder()],
     ]),
     [getConstantDecoder(ENROLLED_EVENT_DISCRIMINATOR)],
   );

@@ -17,6 +17,7 @@ import {
   SOLANA_ERROR__PROGRAM_CLIENTS__UNRECOGNIZED_INSTRUCTION_TYPE,
   SolanaError,
   type Address,
+  type ClientWithPayer,
   type ClientWithRpc,
   type ClientWithTransactionPlanning,
   type ClientWithTransactionSending,
@@ -36,65 +37,114 @@ import {
 } from "@solana/program-client-core";
 import {
   getAidProgramCodec,
+  getCycleCodec,
+  getOrgCodec,
   getRecipientCodec,
+  getRoleCodec,
   getVendorCodec,
   type AidProgram,
   type AidProgramArgs,
+  type Cycle,
+  type CycleArgs,
+  type Org,
+  type OrgArgs,
   type Recipient,
   type RecipientArgs,
+  type Role,
+  type RoleArgs,
   type Vendor,
   type VendorArgs,
 } from "../accounts";
 import {
-  getApproveVendorInstructionAsync,
+  getApproveCycleInstructionAsync,
+  getApproveVendorInstruction,
   getClaimInstructionAsync,
+  getCloseCycleInstructionAsync,
   getCloseProgramInstruction,
   getCreateProgramInstructionAsync,
   getEnrolRecipientInstructionAsync,
   getFundInstructionAsync,
+  getInitOrgInstructionAsync,
+  getPlanCycleInstructionAsync,
+  getProposeVendorInstructionAsync,
   getRedeemInstructionAsync,
+  getRevokeRoleInstructionAsync,
+  getRevokeVendorInstruction,
   getSetRecipientActiveInstruction,
-  getSetVendorApprovedInstruction,
+  getSetRoleInstructionAsync,
   getWithdrawRemainingInstructionAsync,
+  parseApproveCycleInstruction,
   parseApproveVendorInstruction,
   parseClaimInstruction,
+  parseCloseCycleInstruction,
   parseCloseProgramInstruction,
   parseCreateProgramInstruction,
   parseEnrolRecipientInstruction,
   parseFundInstruction,
+  parseInitOrgInstruction,
+  parsePlanCycleInstruction,
+  parseProposeVendorInstruction,
   parseRedeemInstruction,
+  parseRevokeRoleInstruction,
+  parseRevokeVendorInstruction,
   parseSetRecipientActiveInstruction,
-  parseSetVendorApprovedInstruction,
+  parseSetRoleInstruction,
   parseWithdrawRemainingInstruction,
-  type ApproveVendorAsyncInput,
+  type ApproveCycleAsyncInput,
+  type ApproveVendorInput,
   type ClaimAsyncInput,
+  type CloseCycleAsyncInput,
   type CloseProgramInput,
   type CreateProgramAsyncInput,
   type EnrolRecipientAsyncInput,
   type FundAsyncInput,
+  type InitOrgAsyncInput,
+  type ParsedApproveCycleInstruction,
   type ParsedApproveVendorInstruction,
   type ParsedClaimInstruction,
+  type ParsedCloseCycleInstruction,
   type ParsedCloseProgramInstruction,
   type ParsedCreateProgramInstruction,
   type ParsedEnrolRecipientInstruction,
   type ParsedFundInstruction,
+  type ParsedInitOrgInstruction,
+  type ParsedPlanCycleInstruction,
+  type ParsedProposeVendorInstruction,
   type ParsedRedeemInstruction,
+  type ParsedRevokeRoleInstruction,
+  type ParsedRevokeVendorInstruction,
   type ParsedSetRecipientActiveInstruction,
-  type ParsedSetVendorApprovedInstruction,
+  type ParsedSetRoleInstruction,
   type ParsedWithdrawRemainingInstruction,
+  type PlanCycleAsyncInput,
+  type ProposeVendorAsyncInput,
   type RedeemAsyncInput,
+  type RevokeRoleAsyncInput,
+  type RevokeVendorInput,
   type SetRecipientActiveInput,
-  type SetVendorApprovedInput,
+  type SetRoleAsyncInput,
   type WithdrawRemainingAsyncInput,
 } from "../instructions";
-import { findAidProgramPda, findRecipientPda, findVendorPda } from "../pdas";
+import {
+  findAidProgramPda,
+  findClaimCyclePda,
+  findCyclePda,
+  findOrgPda,
+  findRecipientPda,
+  findRevokeRoleRolePda,
+  findRolePda,
+  findVendorPda,
+} from "../pdas";
 
 export const RELIEFVAULT_PROGRAM_ADDRESS =
   "GtFgZ4kroj12dYtPUvaZzYbWAfGFXdUXuG3C44iDxCT2" as Address<"GtFgZ4kroj12dYtPUvaZzYbWAfGFXdUXuG3C44iDxCT2">;
 
 export enum ReliefvaultAccount {
   AidProgram,
+  Cycle,
+  Org,
   Recipient,
+  Role,
   Vendor,
 }
 
@@ -117,12 +167,45 @@ export function identifyReliefvaultAccount(
     containsBytes(
       data,
       fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([189, 110, 197, 59, 103, 0, 241, 115]),
+      ),
+      0,
+    )
+  ) {
+    return ReliefvaultAccount.Cycle;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([33, 88, 128, 218, 37, 86, 39, 107]),
+      ),
+      0,
+    )
+  ) {
+    return ReliefvaultAccount.Org;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
         new Uint8Array([80, 186, 47, 196, 232, 251, 21, 148]),
       ),
       0,
     )
   ) {
     return ReliefvaultAccount.Recipient;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([46, 219, 197, 24, 233, 249, 253, 154]),
+      ),
+      0,
+    )
+  ) {
+    return ReliefvaultAccount.Role;
   }
   if (
     containsBytes(
@@ -143,11 +226,19 @@ export function identifyReliefvaultAccount(
 
 export enum ReliefvaultEvent {
   Claimed,
+  CycleApproved,
+  CycleClosed,
+  CyclePlanned,
   Enrolled,
   Funded,
+  ProgramCreated,
   Redeemed,
   Refunded,
+  RoleRevoked,
+  RoleSet,
   VendorApproved,
+  VendorProposed,
+  VendorRevoked,
 }
 
 export function identifyReliefvaultEvent(
@@ -164,6 +255,39 @@ export function identifyReliefvaultEvent(
     )
   ) {
     return ReliefvaultEvent.Claimed;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([4, 139, 63, 125, 128, 91, 25, 202]),
+      ),
+      0,
+    )
+  ) {
+    return ReliefvaultEvent.CycleApproved;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([221, 230, 223, 134, 200, 100, 203, 231]),
+      ),
+      0,
+    )
+  ) {
+    return ReliefvaultEvent.CycleClosed;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([246, 61, 219, 180, 223, 69, 226, 81]),
+      ),
+      0,
+    )
+  ) {
+    return ReliefvaultEvent.CyclePlanned;
   }
   if (
     containsBytes(
@@ -191,6 +315,17 @@ export function identifyReliefvaultEvent(
     containsBytes(
       data,
       fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([208, 138, 216, 141, 52, 119, 226, 79]),
+      ),
+      0,
+    )
+  ) {
+    return ReliefvaultEvent.ProgramCreated;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
         new Uint8Array([14, 29, 183, 71, 31, 165, 107, 38]),
       ),
       0,
@@ -213,6 +348,28 @@ export function identifyReliefvaultEvent(
     containsBytes(
       data,
       fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([167, 183, 52, 229, 126, 206, 62, 61]),
+      ),
+      0,
+    )
+  ) {
+    return ReliefvaultEvent.RoleRevoked;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([188, 56, 139, 81, 114, 65, 108, 196]),
+      ),
+      0,
+    )
+  ) {
+    return ReliefvaultEvent.RoleSet;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
         new Uint8Array([191, 118, 83, 181, 242, 183, 106, 46]),
       ),
       0,
@@ -220,21 +377,50 @@ export function identifyReliefvaultEvent(
   ) {
     return ReliefvaultEvent.VendorApproved;
   }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([179, 185, 133, 70, 55, 157, 62, 56]),
+      ),
+      0,
+    )
+  ) {
+    return ReliefvaultEvent.VendorProposed;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([24, 80, 115, 88, 59, 78, 22, 191]),
+      ),
+      0,
+    )
+  ) {
+    return ReliefvaultEvent.VendorRevoked;
+  }
   throw new Error(
     "The provided event could not be identified as a reliefvault event.",
   );
 }
 
 export enum ReliefvaultInstruction {
+  ApproveCycle,
   ApproveVendor,
   Claim,
+  CloseCycle,
   CloseProgram,
   CreateProgram,
   EnrolRecipient,
   Fund,
+  InitOrg,
+  PlanCycle,
+  ProposeVendor,
   Redeem,
+  RevokeRole,
+  RevokeVendor,
   SetRecipientActive,
-  SetVendorApproved,
+  SetRole,
   WithdrawRemaining,
 }
 
@@ -242,6 +428,17 @@ export function identifyReliefvaultInstruction(
   instruction: { data: ReadonlyUint8Array } | ReadonlyUint8Array,
 ): ReliefvaultInstruction {
   const data = "data" in instruction ? instruction.data : instruction;
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([74, 175, 122, 160, 158, 82, 132, 113]),
+      ),
+      0,
+    )
+  ) {
+    return ReliefvaultInstruction.ApproveCycle;
+  }
   if (
     containsBytes(
       data,
@@ -263,6 +460,17 @@ export function identifyReliefvaultInstruction(
     )
   ) {
     return ReliefvaultInstruction.Claim;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([230, 120, 116, 239, 41, 4, 44, 103]),
+      ),
+      0,
+    )
+  ) {
+    return ReliefvaultInstruction.CloseCycle;
   }
   if (
     containsBytes(
@@ -312,12 +520,67 @@ export function identifyReliefvaultInstruction(
     containsBytes(
       data,
       fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([159, 225, 34, 170, 187, 34, 218, 4]),
+      ),
+      0,
+    )
+  ) {
+    return ReliefvaultInstruction.InitOrg;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([165, 156, 185, 157, 26, 183, 169, 155]),
+      ),
+      0,
+    )
+  ) {
+    return ReliefvaultInstruction.PlanCycle;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([168, 36, 12, 67, 252, 171, 244, 124]),
+      ),
+      0,
+    )
+  ) {
+    return ReliefvaultInstruction.ProposeVendor;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
         new Uint8Array([184, 12, 86, 149, 70, 196, 97, 225]),
       ),
       0,
     )
   ) {
     return ReliefvaultInstruction.Redeem;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([179, 232, 2, 180, 48, 227, 82, 7]),
+      ),
+      0,
+    )
+  ) {
+    return ReliefvaultInstruction.RevokeRole;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([175, 178, 90, 119, 183, 254, 103, 185]),
+      ),
+      0,
+    )
+  ) {
+    return ReliefvaultInstruction.RevokeVendor;
   }
   if (
     containsBytes(
@@ -334,12 +597,12 @@ export function identifyReliefvaultInstruction(
     containsBytes(
       data,
       fixEncoderSize(getBytesEncoder(), 8).encode(
-        new Uint8Array([34, 56, 186, 230, 127, 134, 102, 203]),
+        new Uint8Array([77, 78, 62, 233, 192, 61, 199, 190]),
       ),
       0,
     )
   ) {
-    return ReliefvaultInstruction.SetVendorApproved;
+    return ReliefvaultInstruction.SetRole;
   }
   if (
     containsBytes(
@@ -362,11 +625,17 @@ export type ParsedReliefvaultInstruction<
   TProgram extends string = "GtFgZ4kroj12dYtPUvaZzYbWAfGFXdUXuG3C44iDxCT2",
 > =
   | ({
+      instructionType: ReliefvaultInstruction.ApproveCycle;
+    } & ParsedApproveCycleInstruction<TProgram>)
+  | ({
       instructionType: ReliefvaultInstruction.ApproveVendor;
     } & ParsedApproveVendorInstruction<TProgram>)
   | ({
       instructionType: ReliefvaultInstruction.Claim;
     } & ParsedClaimInstruction<TProgram>)
+  | ({
+      instructionType: ReliefvaultInstruction.CloseCycle;
+    } & ParsedCloseCycleInstruction<TProgram>)
   | ({
       instructionType: ReliefvaultInstruction.CloseProgram;
     } & ParsedCloseProgramInstruction<TProgram>)
@@ -380,14 +649,29 @@ export type ParsedReliefvaultInstruction<
       instructionType: ReliefvaultInstruction.Fund;
     } & ParsedFundInstruction<TProgram>)
   | ({
+      instructionType: ReliefvaultInstruction.InitOrg;
+    } & ParsedInitOrgInstruction<TProgram>)
+  | ({
+      instructionType: ReliefvaultInstruction.PlanCycle;
+    } & ParsedPlanCycleInstruction<TProgram>)
+  | ({
+      instructionType: ReliefvaultInstruction.ProposeVendor;
+    } & ParsedProposeVendorInstruction<TProgram>)
+  | ({
       instructionType: ReliefvaultInstruction.Redeem;
     } & ParsedRedeemInstruction<TProgram>)
+  | ({
+      instructionType: ReliefvaultInstruction.RevokeRole;
+    } & ParsedRevokeRoleInstruction<TProgram>)
+  | ({
+      instructionType: ReliefvaultInstruction.RevokeVendor;
+    } & ParsedRevokeVendorInstruction<TProgram>)
   | ({
       instructionType: ReliefvaultInstruction.SetRecipientActive;
     } & ParsedSetRecipientActiveInstruction<TProgram>)
   | ({
-      instructionType: ReliefvaultInstruction.SetVendorApproved;
-    } & ParsedSetVendorApprovedInstruction<TProgram>)
+      instructionType: ReliefvaultInstruction.SetRole;
+    } & ParsedSetRoleInstruction<TProgram>)
   | ({
       instructionType: ReliefvaultInstruction.WithdrawRemaining;
     } & ParsedWithdrawRemainingInstruction<TProgram>);
@@ -397,6 +681,13 @@ export function parseReliefvaultInstruction<TProgram extends string>(
 ): ParsedReliefvaultInstruction<TProgram> {
   const instructionType = identifyReliefvaultInstruction(instruction);
   switch (instructionType) {
+    case ReliefvaultInstruction.ApproveCycle: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: ReliefvaultInstruction.ApproveCycle,
+        ...parseApproveCycleInstruction(instruction),
+      };
+    }
     case ReliefvaultInstruction.ApproveVendor: {
       assertIsInstructionWithAccounts(instruction);
       return {
@@ -409,6 +700,13 @@ export function parseReliefvaultInstruction<TProgram extends string>(
       return {
         instructionType: ReliefvaultInstruction.Claim,
         ...parseClaimInstruction(instruction),
+      };
+    }
+    case ReliefvaultInstruction.CloseCycle: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: ReliefvaultInstruction.CloseCycle,
+        ...parseCloseCycleInstruction(instruction),
       };
     }
     case ReliefvaultInstruction.CloseProgram: {
@@ -439,11 +737,46 @@ export function parseReliefvaultInstruction<TProgram extends string>(
         ...parseFundInstruction(instruction),
       };
     }
+    case ReliefvaultInstruction.InitOrg: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: ReliefvaultInstruction.InitOrg,
+        ...parseInitOrgInstruction(instruction),
+      };
+    }
+    case ReliefvaultInstruction.PlanCycle: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: ReliefvaultInstruction.PlanCycle,
+        ...parsePlanCycleInstruction(instruction),
+      };
+    }
+    case ReliefvaultInstruction.ProposeVendor: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: ReliefvaultInstruction.ProposeVendor,
+        ...parseProposeVendorInstruction(instruction),
+      };
+    }
     case ReliefvaultInstruction.Redeem: {
       assertIsInstructionWithAccounts(instruction);
       return {
         instructionType: ReliefvaultInstruction.Redeem,
         ...parseRedeemInstruction(instruction),
+      };
+    }
+    case ReliefvaultInstruction.RevokeRole: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: ReliefvaultInstruction.RevokeRole,
+        ...parseRevokeRoleInstruction(instruction),
+      };
+    }
+    case ReliefvaultInstruction.RevokeVendor: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: ReliefvaultInstruction.RevokeVendor,
+        ...parseRevokeVendorInstruction(instruction),
       };
     }
     case ReliefvaultInstruction.SetRecipientActive: {
@@ -453,11 +786,11 @@ export function parseReliefvaultInstruction<TProgram extends string>(
         ...parseSetRecipientActiveInstruction(instruction),
       };
     }
-    case ReliefvaultInstruction.SetVendorApproved: {
+    case ReliefvaultInstruction.SetRole: {
       assertIsInstructionWithAccounts(instruction);
       return {
-        instructionType: ReliefvaultInstruction.SetVendorApproved,
-        ...parseSetVendorApprovedInstruction(instruction),
+        instructionType: ReliefvaultInstruction.SetRole,
+        ...parseSetRoleInstruction(instruction),
       };
     }
     case ReliefvaultInstruction.WithdrawRemaining: {
@@ -490,33 +823,47 @@ export type ReliefvaultPlugin = {
 export type ReliefvaultPluginAccounts = {
   aidProgram: ReturnType<typeof getAidProgramCodec> &
     SelfFetchFunctions<AidProgramArgs, AidProgram>;
+  cycle: ReturnType<typeof getCycleCodec> &
+    SelfFetchFunctions<CycleArgs, Cycle>;
+  org: ReturnType<typeof getOrgCodec> & SelfFetchFunctions<OrgArgs, Org>;
   recipient: ReturnType<typeof getRecipientCodec> &
     SelfFetchFunctions<RecipientArgs, Recipient>;
+  role: ReturnType<typeof getRoleCodec> & SelfFetchFunctions<RoleArgs, Role>;
   vendor: ReturnType<typeof getVendorCodec> &
     SelfFetchFunctions<VendorArgs, Vendor>;
 };
 
 export type ReliefvaultPluginInstructions = {
-  approveVendor: (
-    input: ApproveVendorAsyncInput,
+  approveCycle: (
+    input: ApproveCycleAsyncInput,
     config?: { programAddress?: Address | HasAddress },
-  ) => ReturnType<typeof getApproveVendorInstructionAsync> &
+  ) => ReturnType<typeof getApproveCycleInstructionAsync> &
+    SelfPlanAndSendFunctions;
+  approveVendor: (
+    input: ApproveVendorInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getApproveVendorInstruction> &
     SelfPlanAndSendFunctions;
   claim: (
     input: ClaimAsyncInput,
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getClaimInstructionAsync> & SelfPlanAndSendFunctions;
+  closeCycle: (
+    input: CloseCycleAsyncInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getCloseCycleInstructionAsync> &
+    SelfPlanAndSendFunctions;
   closeProgram: (
     input: CloseProgramInput,
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getCloseProgramInstruction> & SelfPlanAndSendFunctions;
   createProgram: (
-    input: CreateProgramAsyncInput,
+    input: MakeOptional<CreateProgramAsyncInput, "payer">,
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getCreateProgramInstructionAsync> &
     SelfPlanAndSendFunctions;
   enrolRecipient: (
-    input: EnrolRecipientAsyncInput,
+    input: MakeOptional<EnrolRecipientAsyncInput, "payer">,
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getEnrolRecipientInstructionAsync> &
     SelfPlanAndSendFunctions;
@@ -524,20 +871,42 @@ export type ReliefvaultPluginInstructions = {
     input: FundAsyncInput,
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getFundInstructionAsync> & SelfPlanAndSendFunctions;
+  initOrg: (
+    input: MakeOptional<InitOrgAsyncInput, "payer">,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getInitOrgInstructionAsync> & SelfPlanAndSendFunctions;
+  planCycle: (
+    input: MakeOptional<PlanCycleAsyncInput, "payer">,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getPlanCycleInstructionAsync> &
+    SelfPlanAndSendFunctions;
+  proposeVendor: (
+    input: MakeOptional<ProposeVendorAsyncInput, "payer">,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getProposeVendorInstructionAsync> &
+    SelfPlanAndSendFunctions;
   redeem: (
     input: RedeemAsyncInput,
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getRedeemInstructionAsync> & SelfPlanAndSendFunctions;
+  revokeRole: (
+    input: RevokeRoleAsyncInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getRevokeRoleInstructionAsync> &
+    SelfPlanAndSendFunctions;
+  revokeVendor: (
+    input: RevokeVendorInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getRevokeVendorInstruction> & SelfPlanAndSendFunctions;
   setRecipientActive: (
     input: SetRecipientActiveInput,
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getSetRecipientActiveInstruction> &
     SelfPlanAndSendFunctions;
-  setVendorApproved: (
-    input: SetVendorApprovedInput,
+  setRole: (
+    input: MakeOptional<SetRoleAsyncInput, "payer">,
     config?: { programAddress?: Address | HasAddress },
-  ) => ReturnType<typeof getSetVendorApprovedInstruction> &
-    SelfPlanAndSendFunctions;
+  ) => ReturnType<typeof getSetRoleInstructionAsync> & SelfPlanAndSendFunctions;
   withdrawRemaining: (
     input: WithdrawRemainingAsyncInput,
     config?: { programAddress?: Address | HasAddress },
@@ -546,14 +915,20 @@ export type ReliefvaultPluginInstructions = {
 };
 
 export type ReliefvaultPluginPdas = {
-  vendor: typeof findVendorPda;
+  cycle: typeof findCyclePda;
+  claimCycle: typeof findClaimCyclePda;
   recipient: typeof findRecipientPda;
+  role: typeof findRolePda;
   aidProgram: typeof findAidProgramPda;
+  org: typeof findOrgPda;
+  vendor: typeof findVendorPda;
+  revokeRoleRole: typeof findRevokeRoleRolePda;
 };
 
 export type ReliefvaultPluginRequirements = ClientWithRpc<
   GetAccountInfoApi & GetMultipleAccountsApi
 > &
+  ClientWithPayer &
   ClientWithTransactionPlanning &
   ClientWithTransactionSending;
 
@@ -567,14 +942,25 @@ export function reliefvaultProgram(
       reliefvault: <ReliefvaultPlugin>{
         accounts: {
           aidProgram: addSelfFetchFunctions(client, getAidProgramCodec()),
+          cycle: addSelfFetchFunctions(client, getCycleCodec()),
+          org: addSelfFetchFunctions(client, getOrgCodec()),
           recipient: addSelfFetchFunctions(client, getRecipientCodec()),
+          role: addSelfFetchFunctions(client, getRoleCodec()),
           vendor: addSelfFetchFunctions(client, getVendorCodec()),
         },
         instructions: {
+          approveCycle: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getApproveCycleInstructionAsync(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
           approveVendor: (input, instructionConfig) =>
             addSelfPlanAndSendFunctions(
               client,
-              getApproveVendorInstructionAsync(input, {
+              getApproveVendorInstruction(input, {
                 programAddress:
                   instructionConfig?.programAddress ?? config.programAddress,
               }),
@@ -583,6 +969,14 @@ export function reliefvaultProgram(
             addSelfPlanAndSendFunctions(
               client,
               getClaimInstructionAsync(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
+          closeCycle: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getCloseCycleInstructionAsync(input, {
                 programAddress:
                   instructionConfig?.programAddress ?? config.programAddress,
               }),
@@ -598,18 +992,24 @@ export function reliefvaultProgram(
           createProgram: (input, instructionConfig) =>
             addSelfPlanAndSendFunctions(
               client,
-              getCreateProgramInstructionAsync(input, {
-                programAddress:
-                  instructionConfig?.programAddress ?? config.programAddress,
-              }),
+              getCreateProgramInstructionAsync(
+                { ...input, payer: input.payer ?? client.payer },
+                {
+                  programAddress:
+                    instructionConfig?.programAddress ?? config.programAddress,
+                },
+              ),
             ),
           enrolRecipient: (input, instructionConfig) =>
             addSelfPlanAndSendFunctions(
               client,
-              getEnrolRecipientInstructionAsync(input, {
-                programAddress:
-                  instructionConfig?.programAddress ?? config.programAddress,
-              }),
+              getEnrolRecipientInstructionAsync(
+                { ...input, payer: input.payer ?? client.payer },
+                {
+                  programAddress:
+                    instructionConfig?.programAddress ?? config.programAddress,
+                },
+              ),
             ),
           fund: (input, instructionConfig) =>
             addSelfPlanAndSendFunctions(
@@ -619,10 +1019,59 @@ export function reliefvaultProgram(
                   instructionConfig?.programAddress ?? config.programAddress,
               }),
             ),
+          initOrg: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getInitOrgInstructionAsync(
+                { ...input, payer: input.payer ?? client.payer },
+                {
+                  programAddress:
+                    instructionConfig?.programAddress ?? config.programAddress,
+                },
+              ),
+            ),
+          planCycle: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getPlanCycleInstructionAsync(
+                { ...input, payer: input.payer ?? client.payer },
+                {
+                  programAddress:
+                    instructionConfig?.programAddress ?? config.programAddress,
+                },
+              ),
+            ),
+          proposeVendor: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getProposeVendorInstructionAsync(
+                { ...input, payer: input.payer ?? client.payer },
+                {
+                  programAddress:
+                    instructionConfig?.programAddress ?? config.programAddress,
+                },
+              ),
+            ),
           redeem: (input, instructionConfig) =>
             addSelfPlanAndSendFunctions(
               client,
               getRedeemInstructionAsync(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
+          revokeRole: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getRevokeRoleInstructionAsync(input, {
+                programAddress:
+                  instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
+          revokeVendor: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getRevokeVendorInstruction(input, {
                 programAddress:
                   instructionConfig?.programAddress ?? config.programAddress,
               }),
@@ -635,13 +1084,16 @@ export function reliefvaultProgram(
                   instructionConfig?.programAddress ?? config.programAddress,
               }),
             ),
-          setVendorApproved: (input, instructionConfig) =>
+          setRole: (input, instructionConfig) =>
             addSelfPlanAndSendFunctions(
               client,
-              getSetVendorApprovedInstruction(input, {
-                programAddress:
-                  instructionConfig?.programAddress ?? config.programAddress,
-              }),
+              getSetRoleInstructionAsync(
+                { ...input, payer: input.payer ?? client.payer },
+                {
+                  programAddress:
+                    instructionConfig?.programAddress ?? config.programAddress,
+                },
+              ),
             ),
           withdrawRemaining: (input, instructionConfig) =>
             addSelfPlanAndSendFunctions(
@@ -653,8 +1105,13 @@ export function reliefvaultProgram(
             ),
         },
         pdas: {
-          vendor: (seeds, pdaConfig) =>
-            findVendorPda(seeds, {
+          cycle: (seeds, pdaConfig) =>
+            findCyclePda(seeds, {
+              programAddress:
+                pdaConfig?.programAddress ?? config.programAddress,
+            }),
+          claimCycle: (seeds, pdaConfig) =>
+            findClaimCyclePda(seeds, {
               programAddress:
                 pdaConfig?.programAddress ?? config.programAddress,
             }),
@@ -663,8 +1120,28 @@ export function reliefvaultProgram(
               programAddress:
                 pdaConfig?.programAddress ?? config.programAddress,
             }),
+          role: (seeds, pdaConfig) =>
+            findRolePda(seeds, {
+              programAddress:
+                pdaConfig?.programAddress ?? config.programAddress,
+            }),
           aidProgram: (seeds, pdaConfig) =>
             findAidProgramPda(seeds, {
+              programAddress:
+                pdaConfig?.programAddress ?? config.programAddress,
+            }),
+          org: (seeds, pdaConfig) =>
+            findOrgPda(seeds, {
+              programAddress:
+                pdaConfig?.programAddress ?? config.programAddress,
+            }),
+          vendor: (seeds, pdaConfig) =>
+            findVendorPda(seeds, {
+              programAddress:
+                pdaConfig?.programAddress ?? config.programAddress,
+            }),
+          revokeRoleRole: (seeds, pdaConfig) =>
+            findRevokeRoleRolePda(seeds, {
               programAddress:
                 pdaConfig?.programAddress ?? config.programAddress,
             }),
@@ -676,3 +1153,5 @@ export function reliefvaultProgram(
     });
   };
 }
+
+type MakeOptional<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;

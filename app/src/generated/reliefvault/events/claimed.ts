@@ -19,10 +19,10 @@ import {
   getConstantEncoder,
   getHiddenPrefixDecoder,
   getHiddenPrefixEncoder,
-  getI64Decoder,
-  getI64Encoder,
   getStructDecoder,
   getStructEncoder,
+  getU32Decoder,
+  getU32Encoder,
   getU64Decoder,
   getU64Encoder,
   type Address,
@@ -46,16 +46,16 @@ export function getClaimedEventDiscriminatorBytes(): ReadonlyUint8Array {
 export type ClaimedEvent = {
   aidProgram: Address;
   recipient: Address;
+  cycle: number;
   amount: bigint;
-  cycle: bigint;
   voucher: boolean;
 };
 
 export type ClaimedEventArgs = {
   aidProgram: Address | HasAddress;
   recipient: Address | HasAddress;
+  cycle: number;
   amount: number | bigint;
-  cycle: number | bigint;
   voucher: boolean;
 };
 
@@ -65,8 +65,8 @@ export function getClaimedEventEncoder(): FixedSizeEncoder<ClaimedEventArgs> {
     getStructEncoder([
       ["aidProgram", getAddressEncoder()],
       ["recipient", getAddressEncoder()],
+      ["cycle", getU32Encoder()],
       ["amount", getU64Encoder()],
-      ["cycle", getI64Encoder()],
       ["voucher", getBooleanEncoder()],
     ]),
     [getConstantEncoder(CLAIMED_EVENT_DISCRIMINATOR)],
@@ -79,8 +79,8 @@ export function getClaimedEventDecoder(): FixedSizeDecoder<ClaimedEvent> {
     getStructDecoder([
       ["aidProgram", getAddressDecoder()],
       ["recipient", getAddressDecoder()],
+      ["cycle", getU32Decoder()],
       ["amount", getU64Decoder()],
-      ["cycle", getI64Decoder()],
       ["voucher", getBooleanDecoder()],
     ]),
     [getConstantDecoder(CLAIMED_EVENT_DISCRIMINATOR)],

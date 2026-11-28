@@ -28,6 +28,7 @@ import {
   type Instruction,
   type InstructionWithAccounts,
   type InstructionWithData,
+  type ReadonlyAccount,
   type ReadonlySignerAccount,
   type ReadonlyUint8Array,
   type WritableAccount,
@@ -53,24 +54,32 @@ export function getSetRecipientActiveDiscriminatorBytes(): ReadonlyUint8Array {
 
 export type SetRecipientActiveInstruction<
   TProgram extends string = typeof RELIEFVAULT_PROGRAM_ADDRESS,
-  TAccountAuthority extends string | AccountMeta<string> = string,
+  TAccountOfficer extends string | AccountMeta<string> = string,
+  TAccountRole extends string | AccountMeta<string> = string,
   TAccountAidProgram extends string | AccountMeta<string> = string,
   TAccountRecipient extends string | AccountMeta<string> = string,
+  TAccountVoucherCycle extends string | AccountMeta<string> = string,
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
 > = Instruction<TProgram> &
   InstructionWithData<ReadonlyUint8Array> &
   InstructionWithAccounts<
     [
-      TAccountAuthority extends string
-        ? ReadonlySignerAccount<TAccountAuthority> &
-            AccountSignerMeta<TAccountAuthority>
-        : TAccountAuthority,
+      TAccountOfficer extends string
+        ? ReadonlySignerAccount<TAccountOfficer> &
+            AccountSignerMeta<TAccountOfficer>
+        : TAccountOfficer,
+      TAccountRole extends string
+        ? ReadonlyAccount<TAccountRole>
+        : TAccountRole,
       TAccountAidProgram extends string
         ? WritableAccount<TAccountAidProgram>
         : TAccountAidProgram,
       TAccountRecipient extends string
         ? WritableAccount<TAccountRecipient>
         : TAccountRecipient,
+      TAccountVoucherCycle extends string
+        ? WritableAccount<TAccountVoucherCycle>
+        : TAccountVoucherCycle,
       ...TRemainingAccounts,
     ]
   >;
@@ -113,26 +122,36 @@ export function getSetRecipientActiveInstructionDataCodec(): FixedSizeCodec<
 }
 
 export type SetRecipientActiveInput<
-  TAccountAuthority extends InstructionSignerInput = InstructionSignerInput,
+  TAccountOfficer extends InstructionSignerInput = InstructionSignerInput,
+  TAccountRole extends InstructionAccountInput = InstructionAccountInput,
   TAccountAidProgram extends InstructionAccountInput = InstructionAccountInput,
   TAccountRecipient extends InstructionAccountInput = InstructionAccountInput,
+  TAccountVoucherCycle extends InstructionAccountInput =
+    InstructionAccountInput,
 > = {
-  authority: TAccountAuthority;
+  officer: TAccountOfficer;
+  role: TAccountRole;
   aidProgram: TAccountAidProgram;
   recipient: TAccountRecipient;
+  /** The cycle of the recipient's unspent voucher, if any. */
+  voucherCycle?: TAccountVoucherCycle;
   active: SetRecipientActiveInstructionDataArgs["active"];
 };
 
 export function getSetRecipientActiveInstruction<
-  TAccountAuthority extends InstructionSignerInput,
+  TAccountOfficer extends InstructionSignerInput,
+  TAccountRole extends InstructionAccountInput,
   TAccountAidProgram extends InstructionAccountInput,
   TAccountRecipient extends InstructionAccountInput,
+  TAccountVoucherCycle extends InstructionAccountInput,
   TProgramAddress extends Address = typeof RELIEFVAULT_PROGRAM_ADDRESS,
 >(
   input: SetRecipientActiveInput<
-    TAccountAuthority,
+    TAccountOfficer,
+    TAccountRole,
     TAccountAidProgram,
-    TAccountRecipient
+    TAccountRecipient,
+    TAccountVoucherCycle
   >,
   config?: {
     programAddress?: TProgramAddress | { readonly address: TProgramAddress };
@@ -140,8 +159,12 @@ export function getSetRecipientActiveInstruction<
 ): SetRecipientActiveInstruction<
   TProgramAddress,
   ResolvedInstructionAccountMeta<
-    TAccountAuthority,
-    InstructionAccountInputAddress<TAccountAuthority>
+    TAccountOfficer,
+    InstructionAccountInputAddress<TAccountOfficer>
+  >,
+  ResolvedInstructionAccountMeta<
+    TAccountRole,
+    InstructionAccountInputAddress<TAccountRole>
   >,
   ResolvedInstructionAccountMeta<
     TAccountAidProgram,
@@ -150,6 +173,10 @@ export function getSetRecipientActiveInstruction<
   ResolvedInstructionAccountMeta<
     TAccountRecipient,
     InstructionAccountInputAddress<TAccountRecipient>
+  >,
+  ResolvedInstructionAccountMeta<
+    TAccountVoucherCycle,
+    InstructionAccountInputAddress<TAccountVoucherCycle>
   >
 > {
   // Program address.
@@ -165,11 +192,12 @@ export function getSetRecipientActiveInstruction<
 
   // Original accounts.
   const originalAccounts = {
-    authority: {
-      value: input.authority ?? null,
+    officer: {
+      value: input.officer ?? null,
       isSigner: true,
       isWritable: false,
     },
+    role: { value: input.role ?? null, isSigner: false, isWritable: false },
     aidProgram: {
       value: input.aidProgram ?? null,
       isSigner: false,
@@ -177,6 +205,11 @@ export function getSetRecipientActiveInstruction<
     },
     recipient: {
       value: input.recipient ?? null,
+      isSigner: false,
+      isWritable: true,
+    },
+    voucherCycle: {
+      value: input.voucherCycle ?? null,
       isSigner: false,
       isWritable: true,
     },
@@ -191,9 +224,11 @@ export function getSetRecipientActiveInstruction<
 
   return Object.freeze({
     accounts: [
-      getAccountMeta("authority", accounts.authority),
+      getAccountMeta("officer", accounts.officer),
+      getAccountMeta("role", accounts.role),
       getAccountMeta("aidProgram", accounts.aidProgram),
       getAccountMeta("recipient", accounts.recipient),
+      getAccountMeta("voucherCycle", accounts.voucherCycle),
     ],
     data: getSetRecipientActiveInstructionDataEncoder().encode(
       args as SetRecipientActiveInstructionDataArgs,
@@ -202,8 +237,12 @@ export function getSetRecipientActiveInstruction<
   } as SetRecipientActiveInstruction<
     TProgramAddress,
     ResolvedInstructionAccountMeta<
-      TAccountAuthority,
-      InstructionAccountInputAddress<TAccountAuthority>
+      TAccountOfficer,
+      InstructionAccountInputAddress<TAccountOfficer>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountRole,
+      InstructionAccountInputAddress<TAccountRole>
     >,
     ResolvedInstructionAccountMeta<
       TAccountAidProgram,
@@ -212,6 +251,10 @@ export function getSetRecipientActiveInstruction<
     ResolvedInstructionAccountMeta<
       TAccountRecipient,
       InstructionAccountInputAddress<TAccountRecipient>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountVoucherCycle,
+      InstructionAccountInputAddress<TAccountVoucherCycle>
     >
   >);
 }
@@ -222,9 +265,12 @@ export type ParsedSetRecipientActiveInstruction<
 > = {
   programAddress: Address<TProgram>;
   accounts: {
-    authority: TAccountMetas[0];
-    aidProgram: TAccountMetas[1];
-    recipient: TAccountMetas[2];
+    officer: TAccountMetas[0];
+    role: TAccountMetas[1];
+    aidProgram: TAccountMetas[2];
+    recipient: TAccountMetas[3];
+    /** The cycle of the recipient's unspent voucher, if any. */
+    voucherCycle?: TAccountMetas[4] | undefined;
   };
   data: SetRecipientActiveInstructionData;
 };
@@ -237,12 +283,12 @@ export function parseSetRecipientActiveInstruction<
     InstructionWithAccounts<TAccountMetas> &
     InstructionWithData<ReadonlyUint8Array>,
 ): ParsedSetRecipientActiveInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 3) {
+  if (instruction.accounts.length < 5) {
     throw new SolanaError(
       SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS,
       {
         actualAccountMetas: instruction.accounts.length,
-        expectedAccountMetas: 3,
+        expectedAccountMetas: 5,
       },
     );
   }
@@ -252,12 +298,20 @@ export function parseSetRecipientActiveInstruction<
     accountIndex += 1;
     return accountMeta;
   };
+  const getNextOptionalAccount = () => {
+    const accountMeta = getNextAccount();
+    return accountMeta.address === RELIEFVAULT_PROGRAM_ADDRESS
+      ? undefined
+      : accountMeta;
+  };
   return {
     programAddress: instruction.programAddress,
     accounts: {
-      authority: getNextAccount(),
+      officer: getNextAccount(),
+      role: getNextAccount(),
       aidProgram: getNextAccount(),
       recipient: getNextAccount(),
+      voucherCycle: getNextOptionalAccount(),
     },
     data: getSetRecipientActiveInstructionDataDecoder().decode(
       instruction.data,

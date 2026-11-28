@@ -37,6 +37,7 @@ import {
   type InstructionWithAccounts,
   type InstructionWithData,
   type ReadonlyAccount,
+  type ReadonlySignerAccount,
   type ReadonlyUint8Array,
   type WritableAccount,
   type WritableSignerAccount,
@@ -51,7 +52,7 @@ import {
   type ResolvedInstructionAccount,
   type ResolvedInstructionAccountMeta,
 } from "@solana/program-client-core";
-import { findAidProgramPda } from "../pdas";
+import { findAidProgramPda, findRolePda } from "../pdas";
 import { RELIEFVAULT_PROGRAM_ADDRESS } from "../programs";
 
 export const CREATE_PROGRAM_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([
@@ -66,7 +67,10 @@ export function getCreateProgramDiscriminatorBytes(): ReadonlyUint8Array {
 
 export type CreateProgramInstruction<
   TProgram extends string = typeof RELIEFVAULT_PROGRAM_ADDRESS,
-  TAccountAuthority extends string | AccountMeta<string> = string,
+  TAccountPayer extends string | AccountMeta<string> = string,
+  TAccountManager extends string | AccountMeta<string> = string,
+  TAccountOrg extends string | AccountMeta<string> = string,
+  TAccountRole extends string | AccountMeta<string> = string,
   TAccountAidProgram extends string | AccountMeta<string> = string,
   TAccountMint extends string | AccountMeta<string> = string,
   TAccountVault extends string | AccountMeta<string> = string,
@@ -81,10 +85,18 @@ export type CreateProgramInstruction<
   InstructionWithData<ReadonlyUint8Array> &
   InstructionWithAccounts<
     [
-      TAccountAuthority extends string
-        ? WritableSignerAccount<TAccountAuthority> &
-            AccountSignerMeta<TAccountAuthority>
-        : TAccountAuthority,
+      TAccountPayer extends string
+        ? WritableSignerAccount<TAccountPayer> &
+            AccountSignerMeta<TAccountPayer>
+        : TAccountPayer,
+      TAccountManager extends string
+        ? ReadonlySignerAccount<TAccountManager> &
+            AccountSignerMeta<TAccountManager>
+        : TAccountManager,
+      TAccountOrg extends string ? ReadonlyAccount<TAccountOrg> : TAccountOrg,
+      TAccountRole extends string
+        ? ReadonlyAccount<TAccountRole>
+        : TAccountRole,
       TAccountAidProgram extends string
         ? WritableAccount<TAccountAidProgram>
         : TAccountAidProgram,
@@ -110,8 +122,6 @@ export type CreateProgramInstruction<
 export type CreateProgramInstructionData = {
   discriminator: ReadonlyUint8Array;
   programSeed: bigint;
-  entitlementPerCycle: bigint;
-  cycleLengthSecs: bigint;
   endTs: bigint;
   graceSecs: bigint;
   voucherMode: boolean;
@@ -120,8 +130,6 @@ export type CreateProgramInstructionData = {
 
 export type CreateProgramInstructionDataArgs = {
   programSeed: number | bigint;
-  entitlementPerCycle: number | bigint;
-  cycleLengthSecs: number | bigint;
   endTs: number | bigint;
   graceSecs: number | bigint;
   voucherMode: boolean;
@@ -133,8 +141,6 @@ export function getCreateProgramInstructionDataEncoder(): FixedSizeEncoder<Creat
     getStructEncoder([
       ["discriminator", fixEncoderSize(getBytesEncoder(), 8)],
       ["programSeed", getU64Encoder()],
-      ["entitlementPerCycle", getU64Encoder()],
-      ["cycleLengthSecs", getI64Encoder()],
       ["endTs", getI64Encoder()],
       ["graceSecs", getI64Encoder()],
       ["voucherMode", getBooleanEncoder()],
@@ -148,8 +154,6 @@ export function getCreateProgramInstructionDataDecoder(): FixedSizeDecoder<Creat
   return getStructDecoder([
     ["discriminator", fixDecoderSize(getBytesDecoder(), 8)],
     ["programSeed", getU64Decoder()],
-    ["entitlementPerCycle", getU64Decoder()],
-    ["cycleLengthSecs", getI64Decoder()],
     ["endTs", getI64Decoder()],
     ["graceSecs", getI64Decoder()],
     ["voucherMode", getBooleanDecoder()],
@@ -168,7 +172,10 @@ export function getCreateProgramInstructionDataCodec(): FixedSizeCodec<
 }
 
 export type CreateProgramAsyncInput<
-  TAccountAuthority extends InstructionSignerInput = InstructionSignerInput,
+  TAccountPayer extends InstructionSignerInput = InstructionSignerInput,
+  TAccountManager extends InstructionSignerInput = InstructionSignerInput,
+  TAccountOrg extends InstructionAccountInput = InstructionAccountInput,
+  TAccountRole extends InstructionAccountInput = InstructionAccountInput,
   TAccountAidProgram extends InstructionAccountInput = InstructionAccountInput,
   TAccountMint extends InstructionAccountInput = InstructionAccountInput,
   TAccountVault extends InstructionAccountInput = InstructionAccountInput,
@@ -179,7 +186,10 @@ export type CreateProgramAsyncInput<
   TAccountSystemProgram extends InstructionAccountInput =
     InstructionAccountInput,
 > = {
-  authority: TAccountAuthority;
+  payer: TAccountPayer;
+  manager: TAccountManager;
+  org: TAccountOrg;
+  role?: TAccountRole;
   aidProgram?: TAccountAidProgram;
   mint: TAccountMint;
   vault?: TAccountVault;
@@ -191,8 +201,6 @@ export type CreateProgramAsyncInput<
   associatedTokenProgram?: TAccountAssociatedTokenProgram;
   systemProgram?: TAccountSystemProgram;
   programSeed: CreateProgramInstructionDataArgs["programSeed"];
-  entitlementPerCycle: CreateProgramInstructionDataArgs["entitlementPerCycle"];
-  cycleLengthSecs: CreateProgramInstructionDataArgs["cycleLengthSecs"];
   endTs: CreateProgramInstructionDataArgs["endTs"];
   graceSecs: CreateProgramInstructionDataArgs["graceSecs"];
   voucherMode: CreateProgramInstructionDataArgs["voucherMode"];
@@ -200,7 +208,10 @@ export type CreateProgramAsyncInput<
 };
 
 export async function getCreateProgramInstructionAsync<
-  TAccountAuthority extends InstructionSignerInput,
+  TAccountPayer extends InstructionSignerInput,
+  TAccountManager extends InstructionSignerInput,
+  TAccountOrg extends InstructionAccountInput,
+  TAccountRole extends InstructionAccountInput,
   TAccountAidProgram extends InstructionAccountInput,
   TAccountMint extends InstructionAccountInput,
   TAccountVault extends InstructionAccountInput,
@@ -210,7 +221,10 @@ export async function getCreateProgramInstructionAsync<
   TProgramAddress extends Address = typeof RELIEFVAULT_PROGRAM_ADDRESS,
 >(
   input: CreateProgramAsyncInput<
-    TAccountAuthority,
+    TAccountPayer,
+    TAccountManager,
+    TAccountOrg,
+    TAccountRole,
     TAccountAidProgram,
     TAccountMint,
     TAccountVault,
@@ -225,8 +239,20 @@ export async function getCreateProgramInstructionAsync<
   CreateProgramInstruction<
     TProgramAddress,
     ResolvedInstructionAccountMeta<
-      TAccountAuthority,
-      InstructionAccountInputAddress<TAccountAuthority>
+      TAccountPayer,
+      InstructionAccountInputAddress<TAccountPayer>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountManager,
+      InstructionAccountInputAddress<TAccountManager>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountOrg,
+      InstructionAccountInputAddress<TAccountOrg>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountRole,
+      InstructionAccountInputAddress<TAccountRole>
     >,
     ResolvedInstructionAccountMeta<
       TAccountAidProgram,
@@ -267,11 +293,14 @@ export async function getCreateProgramInstructionAsync<
 
   // Original accounts.
   const originalAccounts = {
-    authority: {
-      value: input.authority ?? null,
+    payer: { value: input.payer ?? null, isSigner: true, isWritable: true },
+    manager: {
+      value: input.manager ?? null,
       isSigner: true,
-      isWritable: true,
+      isWritable: false,
     },
+    org: { value: input.org ?? null, isSigner: false, isWritable: false },
+    role: { value: input.role ?? null, isSigner: false, isWritable: false },
     aidProgram: {
       value: input.aidProgram ?? null,
       isSigner: false,
@@ -304,12 +333,27 @@ export async function getCreateProgramInstructionAsync<
   const args = { ...input };
 
   // Resolve default values.
+  if (!accounts.role.value) {
+    accounts.role.value = await findRolePda(
+      {
+        org: getAddressFromResolvedInstructionAccount(
+          "org",
+          accounts.org.value,
+        ),
+        manager: getAddressFromResolvedInstructionAccount(
+          "manager",
+          accounts.manager.value,
+        ),
+      },
+      { programAddress },
+    );
+  }
   if (!accounts.aidProgram.value) {
     accounts.aidProgram.value = await findAidProgramPda(
       {
-        authority: getAddressFromResolvedInstructionAccount(
-          "authority",
-          accounts.authority.value,
+        org: getAddressFromResolvedInstructionAccount(
+          "org",
+          accounts.org.value,
         ),
         programSeed: getNonNullResolvedInstructionInput(
           "programSeed",
@@ -357,7 +401,10 @@ export async function getCreateProgramInstructionAsync<
 
   return Object.freeze({
     accounts: [
-      getAccountMeta("authority", accounts.authority),
+      getAccountMeta("payer", accounts.payer),
+      getAccountMeta("manager", accounts.manager),
+      getAccountMeta("org", accounts.org),
+      getAccountMeta("role", accounts.role),
       getAccountMeta("aidProgram", accounts.aidProgram),
       getAccountMeta("mint", accounts.mint),
       getAccountMeta("vault", accounts.vault),
@@ -372,8 +419,20 @@ export async function getCreateProgramInstructionAsync<
   } as CreateProgramInstruction<
     TProgramAddress,
     ResolvedInstructionAccountMeta<
-      TAccountAuthority,
-      InstructionAccountInputAddress<TAccountAuthority>
+      TAccountPayer,
+      InstructionAccountInputAddress<TAccountPayer>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountManager,
+      InstructionAccountInputAddress<TAccountManager>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountOrg,
+      InstructionAccountInputAddress<TAccountOrg>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountRole,
+      InstructionAccountInputAddress<TAccountRole>
     >,
     ResolvedInstructionAccountMeta<
       TAccountAidProgram,
@@ -403,7 +462,10 @@ export async function getCreateProgramInstructionAsync<
 }
 
 export type CreateProgramInput<
-  TAccountAuthority extends InstructionSignerInput = InstructionSignerInput,
+  TAccountPayer extends InstructionSignerInput = InstructionSignerInput,
+  TAccountManager extends InstructionSignerInput = InstructionSignerInput,
+  TAccountOrg extends InstructionAccountInput = InstructionAccountInput,
+  TAccountRole extends InstructionAccountInput = InstructionAccountInput,
   TAccountAidProgram extends InstructionAccountInput = InstructionAccountInput,
   TAccountMint extends InstructionAccountInput = InstructionAccountInput,
   TAccountVault extends InstructionAccountInput = InstructionAccountInput,
@@ -414,7 +476,10 @@ export type CreateProgramInput<
   TAccountSystemProgram extends InstructionAccountInput =
     InstructionAccountInput,
 > = {
-  authority: TAccountAuthority;
+  payer: TAccountPayer;
+  manager: TAccountManager;
+  org: TAccountOrg;
+  role: TAccountRole;
   aidProgram: TAccountAidProgram;
   mint: TAccountMint;
   vault: TAccountVault;
@@ -426,8 +491,6 @@ export type CreateProgramInput<
   associatedTokenProgram?: TAccountAssociatedTokenProgram;
   systemProgram?: TAccountSystemProgram;
   programSeed: CreateProgramInstructionDataArgs["programSeed"];
-  entitlementPerCycle: CreateProgramInstructionDataArgs["entitlementPerCycle"];
-  cycleLengthSecs: CreateProgramInstructionDataArgs["cycleLengthSecs"];
   endTs: CreateProgramInstructionDataArgs["endTs"];
   graceSecs: CreateProgramInstructionDataArgs["graceSecs"];
   voucherMode: CreateProgramInstructionDataArgs["voucherMode"];
@@ -435,7 +498,10 @@ export type CreateProgramInput<
 };
 
 export function getCreateProgramInstruction<
-  TAccountAuthority extends InstructionSignerInput,
+  TAccountPayer extends InstructionSignerInput,
+  TAccountManager extends InstructionSignerInput,
+  TAccountOrg extends InstructionAccountInput,
+  TAccountRole extends InstructionAccountInput,
   TAccountAidProgram extends InstructionAccountInput,
   TAccountMint extends InstructionAccountInput,
   TAccountVault extends InstructionAccountInput,
@@ -445,7 +511,10 @@ export function getCreateProgramInstruction<
   TProgramAddress extends Address = typeof RELIEFVAULT_PROGRAM_ADDRESS,
 >(
   input: CreateProgramInput<
-    TAccountAuthority,
+    TAccountPayer,
+    TAccountManager,
+    TAccountOrg,
+    TAccountRole,
     TAccountAidProgram,
     TAccountMint,
     TAccountVault,
@@ -459,8 +528,20 @@ export function getCreateProgramInstruction<
 ): CreateProgramInstruction<
   TProgramAddress,
   ResolvedInstructionAccountMeta<
-    TAccountAuthority,
-    InstructionAccountInputAddress<TAccountAuthority>
+    TAccountPayer,
+    InstructionAccountInputAddress<TAccountPayer>
+  >,
+  ResolvedInstructionAccountMeta<
+    TAccountManager,
+    InstructionAccountInputAddress<TAccountManager>
+  >,
+  ResolvedInstructionAccountMeta<
+    TAccountOrg,
+    InstructionAccountInputAddress<TAccountOrg>
+  >,
+  ResolvedInstructionAccountMeta<
+    TAccountRole,
+    InstructionAccountInputAddress<TAccountRole>
   >,
   ResolvedInstructionAccountMeta<
     TAccountAidProgram,
@@ -500,11 +581,14 @@ export function getCreateProgramInstruction<
 
   // Original accounts.
   const originalAccounts = {
-    authority: {
-      value: input.authority ?? null,
+    payer: { value: input.payer ?? null, isSigner: true, isWritable: true },
+    manager: {
+      value: input.manager ?? null,
       isSigner: true,
-      isWritable: true,
+      isWritable: false,
     },
+    org: { value: input.org ?? null, isSigner: false, isWritable: false },
+    role: { value: input.role ?? null, isSigner: false, isWritable: false },
     aidProgram: {
       value: input.aidProgram ?? null,
       isSigner: false,
@@ -552,7 +636,10 @@ export function getCreateProgramInstruction<
 
   return Object.freeze({
     accounts: [
-      getAccountMeta("authority", accounts.authority),
+      getAccountMeta("payer", accounts.payer),
+      getAccountMeta("manager", accounts.manager),
+      getAccountMeta("org", accounts.org),
+      getAccountMeta("role", accounts.role),
       getAccountMeta("aidProgram", accounts.aidProgram),
       getAccountMeta("mint", accounts.mint),
       getAccountMeta("vault", accounts.vault),
@@ -567,8 +654,20 @@ export function getCreateProgramInstruction<
   } as CreateProgramInstruction<
     TProgramAddress,
     ResolvedInstructionAccountMeta<
-      TAccountAuthority,
-      InstructionAccountInputAddress<TAccountAuthority>
+      TAccountPayer,
+      InstructionAccountInputAddress<TAccountPayer>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountManager,
+      InstructionAccountInputAddress<TAccountManager>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountOrg,
+      InstructionAccountInputAddress<TAccountOrg>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountRole,
+      InstructionAccountInputAddress<TAccountRole>
     >,
     ResolvedInstructionAccountMeta<
       TAccountAidProgram,
@@ -603,17 +702,20 @@ export type ParsedCreateProgramInstruction<
 > = {
   programAddress: Address<TProgram>;
   accounts: {
-    authority: TAccountMetas[0];
-    aidProgram: TAccountMetas[1];
-    mint: TAccountMetas[2];
-    vault: TAccountMetas[3];
+    payer: TAccountMetas[0];
+    manager: TAccountMetas[1];
+    org: TAccountMetas[2];
+    role: TAccountMetas[3];
+    aidProgram: TAccountMetas[4];
+    mint: TAccountMetas[5];
+    vault: TAccountMetas[6];
     /**
      * Classic SPL Token only (USDC). Token-2022 mints could carry a permanent delegate
      * or transfer fee that would let someone drain or skew the vault.
      */
-    tokenProgram: TAccountMetas[4];
-    associatedTokenProgram: TAccountMetas[5];
-    systemProgram: TAccountMetas[6];
+    tokenProgram: TAccountMetas[7];
+    associatedTokenProgram: TAccountMetas[8];
+    systemProgram: TAccountMetas[9];
   };
   data: CreateProgramInstructionData;
 };
@@ -626,12 +728,12 @@ export function parseCreateProgramInstruction<
     InstructionWithAccounts<TAccountMetas> &
     InstructionWithData<ReadonlyUint8Array>,
 ): ParsedCreateProgramInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 7) {
+  if (instruction.accounts.length < 10) {
     throw new SolanaError(
       SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS,
       {
         actualAccountMetas: instruction.accounts.length,
-        expectedAccountMetas: 7,
+        expectedAccountMetas: 10,
       },
     );
   }
@@ -644,7 +746,10 @@ export function parseCreateProgramInstruction<
   return {
     programAddress: instruction.programAddress,
     accounts: {
-      authority: getNextAccount(),
+      payer: getNextAccount(),
+      manager: getNextAccount(),
+      org: getNextAccount(),
+      role: getNextAccount(),
       aidProgram: getNextAccount(),
       mint: getNextAccount(),
       vault: getNextAccount(),

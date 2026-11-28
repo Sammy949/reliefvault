@@ -6,13 +6,20 @@
  * @see https://github.com/codama-idl/codama
  */
 
+export * from "./approveCycle";
 export * from "./approveVendor";
 export * from "./claim";
+export * from "./closeCycle";
 export * from "./closeProgram";
 export * from "./createProgram";
 export * from "./enrolRecipient";
 export * from "./fund";
+export * from "./initOrg";
+export * from "./planCycle";
+export * from "./proposeVendor";
 export * from "./redeem";
+export * from "./revokeRole";
+export * from "./revokeVendor";
 export * from "./setRecipientActive";
-export * from "./setVendorApproved";
+export * from "./setRole";
 export * from "./withdrawRemaining";

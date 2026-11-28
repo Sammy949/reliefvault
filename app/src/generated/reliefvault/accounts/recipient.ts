@@ -60,6 +60,7 @@ export type Recipient = {
   aidProgram: Address;
   wallet: Address;
   active: boolean;
+  enrolledBy: Address;
   lastClaimedCycle: bigint;
   totalClaimed: bigint;
   voucherBalance: bigint;
@@ -71,6 +72,7 @@ export type RecipientArgs = {
   aidProgram: Address | HasAddress;
   wallet: Address | HasAddress;
   active: boolean;
+  enrolledBy: Address | HasAddress;
   lastClaimedCycle: number | bigint;
   totalClaimed: number | bigint;
   voucherBalance: number | bigint;
@@ -86,6 +88,7 @@ export function getRecipientEncoder(): FixedSizeEncoder<RecipientArgs> {
       ["aidProgram", getAddressEncoder()],
       ["wallet", getAddressEncoder()],
       ["active", getBooleanEncoder()],
+      ["enrolledBy", getAddressEncoder()],
       ["lastClaimedCycle", getI64Encoder()],
       ["totalClaimed", getU64Encoder()],
       ["voucherBalance", getU64Encoder()],
@@ -103,6 +106,7 @@ export function getRecipientDecoder(): FixedSizeDecoder<Recipient> {
     ["aidProgram", getAddressDecoder()],
     ["wallet", getAddressDecoder()],
     ["active", getBooleanDecoder()],
+    ["enrolledBy", getAddressDecoder()],
     ["lastClaimedCycle", getI64Decoder()],
     ["totalClaimed", getU64Decoder()],
     ["voucherBalance", getU64Decoder()],
@@ -186,5 +190,5 @@ export async function fetchAllMaybeRecipient(
 }
 
 export function getRecipientSize(): number {
-  return 106;
+  return 138;
 }

@@ -36,11 +36,16 @@ export function getVendorApprovedEventDiscriminatorBytes(): ReadonlyUint8Array {
   );
 }
 
-export type VendorApprovedEvent = { aidProgram: Address; wallet: Address };
+export type VendorApprovedEvent = {
+  aidProgram: Address;
+  wallet: Address;
+  approvedBy: Address;
+};
 
 export type VendorApprovedEventArgs = {
   aidProgram: Address | HasAddress;
   wallet: Address | HasAddress;
+  approvedBy: Address | HasAddress;
 };
 
 /** Gets the encoder for {@link VendorApprovedEventArgs} event data. */
@@ -49,6 +54,7 @@ export function getVendorApprovedEventEncoder(): FixedSizeEncoder<VendorApproved
     getStructEncoder([
       ["aidProgram", getAddressEncoder()],
       ["wallet", getAddressEncoder()],
+      ["approvedBy", getAddressEncoder()],
     ]),
     [getConstantEncoder(VENDOR_APPROVED_EVENT_DISCRIMINATOR)],
   );
@@ -60,6 +66,7 @@ export function getVendorApprovedEventDecoder(): FixedSizeDecoder<VendorApproved
     getStructDecoder([
       ["aidProgram", getAddressDecoder()],
       ["wallet", getAddressDecoder()],
+      ["approvedBy", getAddressDecoder()],
     ]),
     [getConstantDecoder(VENDOR_APPROVED_EVENT_DISCRIMINATOR)],
   );

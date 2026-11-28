@@ -17,8 +17,6 @@ import {
   fixEncoderSize,
   getAddressDecoder,
   getAddressEncoder,
-  getBooleanDecoder,
-  getBooleanEncoder,
   getBytesDecoder,
   getBytesEncoder,
   getStructDecoder,
@@ -44,6 +42,12 @@ import {
   type MaybeEncodedAccount,
   type ReadonlyUint8Array,
 } from "@solana/kit";
+import {
+  getVendorStatusDecoder,
+  getVendorStatusEncoder,
+  type VendorStatus,
+  type VendorStatusArgs,
+} from "../types";
 
 export const VENDOR_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([
   87, 248, 121, 239, 24, 112, 197, 200,
@@ -57,7 +61,9 @@ export type Vendor = {
   discriminator: ReadonlyUint8Array;
   aidProgram: Address;
   wallet: Address;
-  approved: boolean;
+  status: VendorStatus;
+  proposedBy: Address;
+  approvedBy: Address;
   totalRedeemed: bigint;
   redemptionCount: bigint;
   bump: number;
@@ -66,7 +72,9 @@ export type Vendor = {
 export type VendorArgs = {
   aidProgram: Address | HasAddress;
   wallet: Address | HasAddress;
-  approved: boolean;
+  status: VendorStatusArgs;
+  proposedBy: Address | HasAddress;
+  approvedBy: Address | HasAddress;
   totalRedeemed: number | bigint;
   redemptionCount: number | bigint;
   bump: number;
@@ -79,7 +87,9 @@ export function getVendorEncoder(): FixedSizeEncoder<VendorArgs> {
       ["discriminator", fixEncoderSize(getBytesEncoder(), 8)],
       ["aidProgram", getAddressEncoder()],
       ["wallet", getAddressEncoder()],
-      ["approved", getBooleanEncoder()],
+      ["status", getVendorStatusEncoder()],
+      ["proposedBy", getAddressEncoder()],
+      ["approvedBy", getAddressEncoder()],
       ["totalRedeemed", getU64Encoder()],
       ["redemptionCount", getU64Encoder()],
       ["bump", getU8Encoder()],
@@ -94,7 +104,9 @@ export function getVendorDecoder(): FixedSizeDecoder<Vendor> {
     ["discriminator", fixDecoderSize(getBytesDecoder(), 8)],
     ["aidProgram", getAddressDecoder()],
     ["wallet", getAddressDecoder()],
-    ["approved", getBooleanDecoder()],
+    ["status", getVendorStatusDecoder()],
+    ["proposedBy", getAddressDecoder()],
+    ["approvedBy", getAddressDecoder()],
     ["totalRedeemed", getU64Decoder()],
     ["redemptionCount", getU64Decoder()],
     ["bump", getU8Decoder()],
@@ -176,5 +188,5 @@ export async function fetchAllMaybeVendor(
 }
 
 export function getVendorSize(): number {
-  return 90;
+  return 154;
 }

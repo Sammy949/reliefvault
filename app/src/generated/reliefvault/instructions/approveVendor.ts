@@ -10,8 +10,6 @@ import {
   combineCodec,
   fixDecoderSize,
   fixEncoderSize,
-  getAddressDecoder,
-  getAddressEncoder,
   getBytesDecoder,
   getBytesEncoder,
   getStructDecoder,
@@ -25,26 +23,22 @@ import {
   type FixedSizeCodec,
   type FixedSizeDecoder,
   type FixedSizeEncoder,
-  type HasAddress,
   type Instruction,
   type InstructionWithAccounts,
   type InstructionWithData,
   type ReadonlyAccount,
+  type ReadonlySignerAccount,
   type ReadonlyUint8Array,
   type WritableAccount,
-  type WritableSignerAccount,
 } from "@solana/kit";
 import {
   getAccountMetaFactory,
-  getAddressFromResolvedInstructionAccount,
-  getNonNullResolvedInstructionInput,
   type InstructionAccountInput,
   type InstructionAccountInputAddress,
   type InstructionSignerInput,
   type ResolvedInstructionAccount,
   type ResolvedInstructionAccountMeta,
 } from "@solana/program-client-core";
-import { findVendorPda } from "../pdas";
 import { RELIEFVAULT_PROGRAM_ADDRESS } from "../programs";
 
 export const APPROVE_VENDOR_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([
@@ -59,46 +53,41 @@ export function getApproveVendorDiscriminatorBytes(): ReadonlyUint8Array {
 
 export type ApproveVendorInstruction<
   TProgram extends string = typeof RELIEFVAULT_PROGRAM_ADDRESS,
-  TAccountAuthority extends string | AccountMeta<string> = string,
+  TAccountApprover extends string | AccountMeta<string> = string,
+  TAccountRole extends string | AccountMeta<string> = string,
   TAccountAidProgram extends string | AccountMeta<string> = string,
   TAccountVendor extends string | AccountMeta<string> = string,
-  TAccountSystemProgram extends string | AccountMeta<string> =
-    "11111111111111111111111111111111",
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
 > = Instruction<TProgram> &
   InstructionWithData<ReadonlyUint8Array> &
   InstructionWithAccounts<
     [
-      TAccountAuthority extends string
-        ? WritableSignerAccount<TAccountAuthority> &
-            AccountSignerMeta<TAccountAuthority>
-        : TAccountAuthority,
+      TAccountApprover extends string
+        ? ReadonlySignerAccount<TAccountApprover> &
+            AccountSignerMeta<TAccountApprover>
+        : TAccountApprover,
+      TAccountRole extends string
+        ? ReadonlyAccount<TAccountRole>
+        : TAccountRole,
       TAccountAidProgram extends string
         ? ReadonlyAccount<TAccountAidProgram>
         : TAccountAidProgram,
       TAccountVendor extends string
         ? WritableAccount<TAccountVendor>
         : TAccountVendor,
-      TAccountSystemProgram extends string
-        ? ReadonlyAccount<TAccountSystemProgram>
-        : TAccountSystemProgram,
       ...TRemainingAccounts,
     ]
   >;
 
 export type ApproveVendorInstructionData = {
   discriminator: ReadonlyUint8Array;
-  wallet: Address;
 };
 
-export type ApproveVendorInstructionDataArgs = { wallet: Address | HasAddress };
+export type ApproveVendorInstructionDataArgs = {};
 
 export function getApproveVendorInstructionDataEncoder(): FixedSizeEncoder<ApproveVendorInstructionDataArgs> {
   return transformEncoder(
-    getStructEncoder([
-      ["discriminator", fixEncoderSize(getBytesEncoder(), 8)],
-      ["wallet", getAddressEncoder()],
-    ]),
+    getStructEncoder([["discriminator", fixEncoderSize(getBytesEncoder(), 8)]]),
     (value) => ({ ...value, discriminator: APPROVE_VENDOR_DISCRIMINATOR }),
   );
 }
@@ -106,7 +95,6 @@ export function getApproveVendorInstructionDataEncoder(): FixedSizeEncoder<Appro
 export function getApproveVendorInstructionDataDecoder(): FixedSizeDecoder<ApproveVendorInstructionData> {
   return getStructDecoder([
     ["discriminator", fixDecoderSize(getBytesDecoder(), 8)],
-    ["wallet", getAddressDecoder()],
   ]);
 }
 
@@ -120,171 +108,30 @@ export function getApproveVendorInstructionDataCodec(): FixedSizeCodec<
   );
 }
 
-export type ApproveVendorAsyncInput<
-  TAccountAuthority extends InstructionSignerInput = InstructionSignerInput,
-  TAccountAidProgram extends InstructionAccountInput = InstructionAccountInput,
-  TAccountVendor extends InstructionAccountInput = InstructionAccountInput,
-  TAccountSystemProgram extends InstructionAccountInput =
-    InstructionAccountInput,
-> = {
-  authority: TAccountAuthority;
-  aidProgram: TAccountAidProgram;
-  vendor?: TAccountVendor;
-  systemProgram?: TAccountSystemProgram;
-  wallet: ApproveVendorInstructionDataArgs["wallet"];
-};
-
-export async function getApproveVendorInstructionAsync<
-  TAccountAuthority extends InstructionSignerInput,
-  TAccountAidProgram extends InstructionAccountInput,
-  TAccountVendor extends InstructionAccountInput,
-  TAccountSystemProgram extends InstructionAccountInput,
-  TProgramAddress extends Address = typeof RELIEFVAULT_PROGRAM_ADDRESS,
->(
-  input: ApproveVendorAsyncInput<
-    TAccountAuthority,
-    TAccountAidProgram,
-    TAccountVendor,
-    TAccountSystemProgram
-  >,
-  config?: {
-    programAddress?: TProgramAddress | { readonly address: TProgramAddress };
-  },
-): Promise<
-  ApproveVendorInstruction<
-    TProgramAddress,
-    ResolvedInstructionAccountMeta<
-      TAccountAuthority,
-      InstructionAccountInputAddress<TAccountAuthority>
-    >,
-    ResolvedInstructionAccountMeta<
-      TAccountAidProgram,
-      InstructionAccountInputAddress<TAccountAidProgram>
-    >,
-    ResolvedInstructionAccountMeta<
-      TAccountVendor,
-      InstructionAccountInputAddress<TAccountVendor>
-    >,
-    ResolvedInstructionAccountMeta<
-      TAccountSystemProgram,
-      InstructionAccountInputAddress<TAccountSystemProgram>
-    >
-  >
-> {
-  // Program address.
-  const programAddressInput =
-    config?.programAddress ?? RELIEFVAULT_PROGRAM_ADDRESS;
-  const programAddress =
-    typeof programAddressInput === "string"
-      ? programAddressInput
-      : programAddressInput.address;
-
-  // Account meta helper.
-  const getAccountMeta = getAccountMetaFactory(programAddress, "programId");
-
-  // Original accounts.
-  const originalAccounts = {
-    authority: {
-      value: input.authority ?? null,
-      isSigner: true,
-      isWritable: true,
-    },
-    aidProgram: {
-      value: input.aidProgram ?? null,
-      isSigner: false,
-      isWritable: false,
-    },
-    vendor: { value: input.vendor ?? null, isSigner: false, isWritable: true },
-    systemProgram: {
-      value: input.systemProgram ?? null,
-      isSigner: false,
-      isWritable: false,
-    },
-  };
-  const accounts = originalAccounts as Record<
-    keyof typeof originalAccounts,
-    ResolvedInstructionAccount
-  >;
-
-  // Original args.
-  const args = { ...input };
-
-  // Resolve default values.
-  if (!accounts.vendor.value) {
-    accounts.vendor.value = await findVendorPda(
-      {
-        aidProgram: getAddressFromResolvedInstructionAccount(
-          "aidProgram",
-          accounts.aidProgram.value,
-        ),
-        wallet: getNonNullResolvedInstructionInput("wallet", args.wallet),
-      },
-      { programAddress },
-    );
-  }
-  if (!accounts.systemProgram.value) {
-    accounts.systemProgram.value =
-      "11111111111111111111111111111111" as Address<"11111111111111111111111111111111">;
-  }
-
-  return Object.freeze({
-    accounts: [
-      getAccountMeta("authority", accounts.authority),
-      getAccountMeta("aidProgram", accounts.aidProgram),
-      getAccountMeta("vendor", accounts.vendor),
-      getAccountMeta("systemProgram", accounts.systemProgram),
-    ],
-    data: getApproveVendorInstructionDataEncoder().encode(
-      args as ApproveVendorInstructionDataArgs,
-    ),
-    programAddress,
-  } as ApproveVendorInstruction<
-    TProgramAddress,
-    ResolvedInstructionAccountMeta<
-      TAccountAuthority,
-      InstructionAccountInputAddress<TAccountAuthority>
-    >,
-    ResolvedInstructionAccountMeta<
-      TAccountAidProgram,
-      InstructionAccountInputAddress<TAccountAidProgram>
-    >,
-    ResolvedInstructionAccountMeta<
-      TAccountVendor,
-      InstructionAccountInputAddress<TAccountVendor>
-    >,
-    ResolvedInstructionAccountMeta<
-      TAccountSystemProgram,
-      InstructionAccountInputAddress<TAccountSystemProgram>
-    >
-  >);
-}
-
 export type ApproveVendorInput<
-  TAccountAuthority extends InstructionSignerInput = InstructionSignerInput,
+  TAccountApprover extends InstructionSignerInput = InstructionSignerInput,
+  TAccountRole extends InstructionAccountInput = InstructionAccountInput,
   TAccountAidProgram extends InstructionAccountInput = InstructionAccountInput,
   TAccountVendor extends InstructionAccountInput = InstructionAccountInput,
-  TAccountSystemProgram extends InstructionAccountInput =
-    InstructionAccountInput,
 > = {
-  authority: TAccountAuthority;
+  approver: TAccountApprover;
+  role: TAccountRole;
   aidProgram: TAccountAidProgram;
   vendor: TAccountVendor;
-  systemProgram?: TAccountSystemProgram;
-  wallet: ApproveVendorInstructionDataArgs["wallet"];
 };
 
 export function getApproveVendorInstruction<
-  TAccountAuthority extends InstructionSignerInput,
+  TAccountApprover extends InstructionSignerInput,
+  TAccountRole extends InstructionAccountInput,
   TAccountAidProgram extends InstructionAccountInput,
   TAccountVendor extends InstructionAccountInput,
-  TAccountSystemProgram extends InstructionAccountInput,
   TProgramAddress extends Address = typeof RELIEFVAULT_PROGRAM_ADDRESS,
 >(
   input: ApproveVendorInput<
-    TAccountAuthority,
+    TAccountApprover,
+    TAccountRole,
     TAccountAidProgram,
-    TAccountVendor,
-    TAccountSystemProgram
+    TAccountVendor
   >,
   config?: {
     programAddress?: TProgramAddress | { readonly address: TProgramAddress };
@@ -292,8 +139,12 @@ export function getApproveVendorInstruction<
 ): ApproveVendorInstruction<
   TProgramAddress,
   ResolvedInstructionAccountMeta<
-    TAccountAuthority,
-    InstructionAccountInputAddress<TAccountAuthority>
+    TAccountApprover,
+    InstructionAccountInputAddress<TAccountApprover>
+  >,
+  ResolvedInstructionAccountMeta<
+    TAccountRole,
+    InstructionAccountInputAddress<TAccountRole>
   >,
   ResolvedInstructionAccountMeta<
     TAccountAidProgram,
@@ -302,10 +153,6 @@ export function getApproveVendorInstruction<
   ResolvedInstructionAccountMeta<
     TAccountVendor,
     InstructionAccountInputAddress<TAccountVendor>
-  >,
-  ResolvedInstructionAccountMeta<
-    TAccountSystemProgram,
-    InstructionAccountInputAddress<TAccountSystemProgram>
   >
 > {
   // Program address.
@@ -321,53 +168,42 @@ export function getApproveVendorInstruction<
 
   // Original accounts.
   const originalAccounts = {
-    authority: {
-      value: input.authority ?? null,
+    approver: {
+      value: input.approver ?? null,
       isSigner: true,
-      isWritable: true,
+      isWritable: false,
     },
+    role: { value: input.role ?? null, isSigner: false, isWritable: false },
     aidProgram: {
       value: input.aidProgram ?? null,
       isSigner: false,
       isWritable: false,
     },
     vendor: { value: input.vendor ?? null, isSigner: false, isWritable: true },
-    systemProgram: {
-      value: input.systemProgram ?? null,
-      isSigner: false,
-      isWritable: false,
-    },
   };
   const accounts = originalAccounts as Record<
     keyof typeof originalAccounts,
     ResolvedInstructionAccount
   >;
 
-  // Original args.
-  const args = { ...input };
-
-  // Resolve default values.
-  if (!accounts.systemProgram.value) {
-    accounts.systemProgram.value =
-      "11111111111111111111111111111111" as Address<"11111111111111111111111111111111">;
-  }
-
   return Object.freeze({
     accounts: [
-      getAccountMeta("authority", accounts.authority),
+      getAccountMeta("approver", accounts.approver),
+      getAccountMeta("role", accounts.role),
       getAccountMeta("aidProgram", accounts.aidProgram),
       getAccountMeta("vendor", accounts.vendor),
-      getAccountMeta("systemProgram", accounts.systemProgram),
     ],
-    data: getApproveVendorInstructionDataEncoder().encode(
-      args as ApproveVendorInstructionDataArgs,
-    ),
+    data: getApproveVendorInstructionDataEncoder().encode({}),
     programAddress,
   } as ApproveVendorInstruction<
     TProgramAddress,
     ResolvedInstructionAccountMeta<
-      TAccountAuthority,
-      InstructionAccountInputAddress<TAccountAuthority>
+      TAccountApprover,
+      InstructionAccountInputAddress<TAccountApprover>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountRole,
+      InstructionAccountInputAddress<TAccountRole>
     >,
     ResolvedInstructionAccountMeta<
       TAccountAidProgram,
@@ -376,10 +212,6 @@ export function getApproveVendorInstruction<
     ResolvedInstructionAccountMeta<
       TAccountVendor,
       InstructionAccountInputAddress<TAccountVendor>
-    >,
-    ResolvedInstructionAccountMeta<
-      TAccountSystemProgram,
-      InstructionAccountInputAddress<TAccountSystemProgram>
     >
   >);
 }
@@ -390,10 +222,10 @@ export type ParsedApproveVendorInstruction<
 > = {
   programAddress: Address<TProgram>;
   accounts: {
-    authority: TAccountMetas[0];
-    aidProgram: TAccountMetas[1];
-    vendor: TAccountMetas[2];
-    systemProgram: TAccountMetas[3];
+    approver: TAccountMetas[0];
+    role: TAccountMetas[1];
+    aidProgram: TAccountMetas[2];
+    vendor: TAccountMetas[3];
   };
   data: ApproveVendorInstructionData;
 };
@@ -424,10 +256,10 @@ export function parseApproveVendorInstruction<
   return {
     programAddress: instruction.programAddress,
     accounts: {
-      authority: getNextAccount(),
+      approver: getNextAccount(),
+      role: getNextAccount(),
       aidProgram: getNextAccount(),
       vendor: getNextAccount(),
-      systemProgram: getNextAccount(),
     },
     data: getApproveVendorInstructionDataDecoder().decode(instruction.data),
   };

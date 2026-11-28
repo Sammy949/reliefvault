@@ -26,6 +26,7 @@ import {
   type Instruction,
   type InstructionWithAccounts,
   type InstructionWithData,
+  type ReadonlyAccount,
   type ReadonlySignerAccount,
   type ReadonlyUint8Array,
   type WritableAccount,
@@ -52,17 +53,21 @@ export function getCloseProgramDiscriminatorBytes(): ReadonlyUint8Array {
 
 export type CloseProgramInstruction<
   TProgram extends string = typeof RELIEFVAULT_PROGRAM_ADDRESS,
-  TAccountAuthority extends string | AccountMeta<string> = string,
+  TAccountApprover extends string | AccountMeta<string> = string,
+  TAccountRole extends string | AccountMeta<string> = string,
   TAccountAidProgram extends string | AccountMeta<string> = string,
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
 > = Instruction<TProgram> &
   InstructionWithData<ReadonlyUint8Array> &
   InstructionWithAccounts<
     [
-      TAccountAuthority extends string
-        ? ReadonlySignerAccount<TAccountAuthority> &
-            AccountSignerMeta<TAccountAuthority>
-        : TAccountAuthority,
+      TAccountApprover extends string
+        ? ReadonlySignerAccount<TAccountApprover> &
+            AccountSignerMeta<TAccountApprover>
+        : TAccountApprover,
+      TAccountRole extends string
+        ? ReadonlyAccount<TAccountRole>
+        : TAccountRole,
       TAccountAidProgram extends string
         ? WritableAccount<TAccountAidProgram>
         : TAccountAidProgram,
@@ -98,27 +103,34 @@ export function getCloseProgramInstructionDataCodec(): FixedSizeCodec<
 }
 
 export type CloseProgramInput<
-  TAccountAuthority extends InstructionSignerInput = InstructionSignerInput,
+  TAccountApprover extends InstructionSignerInput = InstructionSignerInput,
+  TAccountRole extends InstructionAccountInput = InstructionAccountInput,
   TAccountAidProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
-  authority: TAccountAuthority;
+  approver: TAccountApprover;
+  role: TAccountRole;
   aidProgram: TAccountAidProgram;
 };
 
 export function getCloseProgramInstruction<
-  TAccountAuthority extends InstructionSignerInput,
+  TAccountApprover extends InstructionSignerInput,
+  TAccountRole extends InstructionAccountInput,
   TAccountAidProgram extends InstructionAccountInput,
   TProgramAddress extends Address = typeof RELIEFVAULT_PROGRAM_ADDRESS,
 >(
-  input: CloseProgramInput<TAccountAuthority, TAccountAidProgram>,
+  input: CloseProgramInput<TAccountApprover, TAccountRole, TAccountAidProgram>,
   config?: {
     programAddress?: TProgramAddress | { readonly address: TProgramAddress };
   },
 ): CloseProgramInstruction<
   TProgramAddress,
   ResolvedInstructionAccountMeta<
-    TAccountAuthority,
-    InstructionAccountInputAddress<TAccountAuthority>
+    TAccountApprover,
+    InstructionAccountInputAddress<TAccountApprover>
+  >,
+  ResolvedInstructionAccountMeta<
+    TAccountRole,
+    InstructionAccountInputAddress<TAccountRole>
   >,
   ResolvedInstructionAccountMeta<
     TAccountAidProgram,
@@ -138,11 +150,12 @@ export function getCloseProgramInstruction<
 
   // Original accounts.
   const originalAccounts = {
-    authority: {
-      value: input.authority ?? null,
+    approver: {
+      value: input.approver ?? null,
       isSigner: true,
       isWritable: false,
     },
+    role: { value: input.role ?? null, isSigner: false, isWritable: false },
     aidProgram: {
       value: input.aidProgram ?? null,
       isSigner: false,
@@ -156,7 +169,8 @@ export function getCloseProgramInstruction<
 
   return Object.freeze({
     accounts: [
-      getAccountMeta("authority", accounts.authority),
+      getAccountMeta("approver", accounts.approver),
+      getAccountMeta("role", accounts.role),
       getAccountMeta("aidProgram", accounts.aidProgram),
     ],
     data: getCloseProgramInstructionDataEncoder().encode({}),
@@ -164,8 +178,12 @@ export function getCloseProgramInstruction<
   } as CloseProgramInstruction<
     TProgramAddress,
     ResolvedInstructionAccountMeta<
-      TAccountAuthority,
-      InstructionAccountInputAddress<TAccountAuthority>
+      TAccountApprover,
+      InstructionAccountInputAddress<TAccountApprover>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountRole,
+      InstructionAccountInputAddress<TAccountRole>
     >,
     ResolvedInstructionAccountMeta<
       TAccountAidProgram,
@@ -180,8 +198,9 @@ export type ParsedCloseProgramInstruction<
 > = {
   programAddress: Address<TProgram>;
   accounts: {
-    authority: TAccountMetas[0];
-    aidProgram: TAccountMetas[1];
+    approver: TAccountMetas[0];
+    role: TAccountMetas[1];
+    aidProgram: TAccountMetas[2];
   };
   data: CloseProgramInstructionData;
 };
@@ -194,12 +213,12 @@ export function parseCloseProgramInstruction<
     InstructionWithAccounts<TAccountMetas> &
     InstructionWithData<ReadonlyUint8Array>,
 ): ParsedCloseProgramInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 2) {
+  if (instruction.accounts.length < 3) {
     throw new SolanaError(
       SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS,
       {
         actualAccountMetas: instruction.accounts.length,
-        expectedAccountMetas: 2,
+        expectedAccountMetas: 3,
       },
     );
   }
@@ -211,7 +230,11 @@ export function parseCloseProgramInstruction<
   };
   return {
     programAddress: instruction.programAddress,
-    accounts: { authority: getNextAccount(), aidProgram: getNextAccount() },
+    accounts: {
+      approver: getNextAccount(),
+      role: getNextAccount(),
+      aidProgram: getNextAccount(),
+    },
     data: getCloseProgramInstructionDataDecoder().decode(instruction.data),
   };
 }

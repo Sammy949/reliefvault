@@ -10,8 +10,6 @@ import {
   combineCodec,
   fixDecoderSize,
   fixEncoderSize,
-  getBooleanDecoder,
-  getBooleanEncoder,
   getBytesDecoder,
   getBytesEncoder,
   getStructDecoder,
@@ -43,18 +41,20 @@ import {
 } from "@solana/program-client-core";
 import { RELIEFVAULT_PROGRAM_ADDRESS } from "../programs";
 
-export const SET_VENDOR_APPROVED_DISCRIMINATOR: ReadonlyUint8Array =
-  new Uint8Array([34, 56, 186, 230, 127, 134, 102, 203]);
+export const REVOKE_VENDOR_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([
+  175, 178, 90, 119, 183, 254, 103, 185,
+]);
 
-export function getSetVendorApprovedDiscriminatorBytes(): ReadonlyUint8Array {
+export function getRevokeVendorDiscriminatorBytes(): ReadonlyUint8Array {
   return fixEncoderSize(getBytesEncoder(), 8).encode(
-    SET_VENDOR_APPROVED_DISCRIMINATOR,
+    REVOKE_VENDOR_DISCRIMINATOR,
   );
 }
 
-export type SetVendorApprovedInstruction<
+export type RevokeVendorInstruction<
   TProgram extends string = typeof RELIEFVAULT_PROGRAM_ADDRESS,
-  TAccountAuthority extends string | AccountMeta<string> = string,
+  TAccountSigner extends string | AccountMeta<string> = string,
+  TAccountRole extends string | AccountMeta<string> = string,
   TAccountAidProgram extends string | AccountMeta<string> = string,
   TAccountVendor extends string | AccountMeta<string> = string,
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
@@ -62,10 +62,13 @@ export type SetVendorApprovedInstruction<
   InstructionWithData<ReadonlyUint8Array> &
   InstructionWithAccounts<
     [
-      TAccountAuthority extends string
-        ? ReadonlySignerAccount<TAccountAuthority> &
-            AccountSignerMeta<TAccountAuthority>
-        : TAccountAuthority,
+      TAccountSigner extends string
+        ? ReadonlySignerAccount<TAccountSigner> &
+            AccountSignerMeta<TAccountSigner>
+        : TAccountSigner,
+      TAccountRole extends string
+        ? ReadonlyAccount<TAccountRole>
+        : TAccountRole,
       TAccountAidProgram extends string
         ? ReadonlyAccount<TAccountAidProgram>
         : TAccountAidProgram,
@@ -76,70 +79,70 @@ export type SetVendorApprovedInstruction<
     ]
   >;
 
-export type SetVendorApprovedInstructionData = {
-  discriminator: ReadonlyUint8Array;
-  approved: boolean;
-};
+export type RevokeVendorInstructionData = { discriminator: ReadonlyUint8Array };
 
-export type SetVendorApprovedInstructionDataArgs = { approved: boolean };
+export type RevokeVendorInstructionDataArgs = {};
 
-export function getSetVendorApprovedInstructionDataEncoder(): FixedSizeEncoder<SetVendorApprovedInstructionDataArgs> {
+export function getRevokeVendorInstructionDataEncoder(): FixedSizeEncoder<RevokeVendorInstructionDataArgs> {
   return transformEncoder(
-    getStructEncoder([
-      ["discriminator", fixEncoderSize(getBytesEncoder(), 8)],
-      ["approved", getBooleanEncoder()],
-    ]),
-    (value) => ({ ...value, discriminator: SET_VENDOR_APPROVED_DISCRIMINATOR }),
+    getStructEncoder([["discriminator", fixEncoderSize(getBytesEncoder(), 8)]]),
+    (value) => ({ ...value, discriminator: REVOKE_VENDOR_DISCRIMINATOR }),
   );
 }
 
-export function getSetVendorApprovedInstructionDataDecoder(): FixedSizeDecoder<SetVendorApprovedInstructionData> {
+export function getRevokeVendorInstructionDataDecoder(): FixedSizeDecoder<RevokeVendorInstructionData> {
   return getStructDecoder([
     ["discriminator", fixDecoderSize(getBytesDecoder(), 8)],
-    ["approved", getBooleanDecoder()],
   ]);
 }
 
-export function getSetVendorApprovedInstructionDataCodec(): FixedSizeCodec<
-  SetVendorApprovedInstructionDataArgs,
-  SetVendorApprovedInstructionData
+export function getRevokeVendorInstructionDataCodec(): FixedSizeCodec<
+  RevokeVendorInstructionDataArgs,
+  RevokeVendorInstructionData
 > {
   return combineCodec(
-    getSetVendorApprovedInstructionDataEncoder(),
-    getSetVendorApprovedInstructionDataDecoder(),
+    getRevokeVendorInstructionDataEncoder(),
+    getRevokeVendorInstructionDataDecoder(),
   );
 }
 
-export type SetVendorApprovedInput<
-  TAccountAuthority extends InstructionSignerInput = InstructionSignerInput,
+export type RevokeVendorInput<
+  TAccountSigner extends InstructionSignerInput = InstructionSignerInput,
+  TAccountRole extends InstructionAccountInput = InstructionAccountInput,
   TAccountAidProgram extends InstructionAccountInput = InstructionAccountInput,
   TAccountVendor extends InstructionAccountInput = InstructionAccountInput,
 > = {
-  authority: TAccountAuthority;
+  signer: TAccountSigner;
+  role: TAccountRole;
   aidProgram: TAccountAidProgram;
   vendor: TAccountVendor;
-  approved: SetVendorApprovedInstructionDataArgs["approved"];
 };
 
-export function getSetVendorApprovedInstruction<
-  TAccountAuthority extends InstructionSignerInput,
+export function getRevokeVendorInstruction<
+  TAccountSigner extends InstructionSignerInput,
+  TAccountRole extends InstructionAccountInput,
   TAccountAidProgram extends InstructionAccountInput,
   TAccountVendor extends InstructionAccountInput,
   TProgramAddress extends Address = typeof RELIEFVAULT_PROGRAM_ADDRESS,
 >(
-  input: SetVendorApprovedInput<
-    TAccountAuthority,
+  input: RevokeVendorInput<
+    TAccountSigner,
+    TAccountRole,
     TAccountAidProgram,
     TAccountVendor
   >,
   config?: {
     programAddress?: TProgramAddress | { readonly address: TProgramAddress };
   },
-): SetVendorApprovedInstruction<
+): RevokeVendorInstruction<
   TProgramAddress,
   ResolvedInstructionAccountMeta<
-    TAccountAuthority,
-    InstructionAccountInputAddress<TAccountAuthority>
+    TAccountSigner,
+    InstructionAccountInputAddress<TAccountSigner>
+  >,
+  ResolvedInstructionAccountMeta<
+    TAccountRole,
+    InstructionAccountInputAddress<TAccountRole>
   >,
   ResolvedInstructionAccountMeta<
     TAccountAidProgram,
@@ -163,11 +166,8 @@ export function getSetVendorApprovedInstruction<
 
   // Original accounts.
   const originalAccounts = {
-    authority: {
-      value: input.authority ?? null,
-      isSigner: true,
-      isWritable: false,
-    },
+    signer: { value: input.signer ?? null, isSigner: true, isWritable: false },
+    role: { value: input.role ?? null, isSigner: false, isWritable: false },
     aidProgram: {
       value: input.aidProgram ?? null,
       isSigner: false,
@@ -180,24 +180,24 @@ export function getSetVendorApprovedInstruction<
     ResolvedInstructionAccount
   >;
 
-  // Original args.
-  const args = { ...input };
-
   return Object.freeze({
     accounts: [
-      getAccountMeta("authority", accounts.authority),
+      getAccountMeta("signer", accounts.signer),
+      getAccountMeta("role", accounts.role),
       getAccountMeta("aidProgram", accounts.aidProgram),
       getAccountMeta("vendor", accounts.vendor),
     ],
-    data: getSetVendorApprovedInstructionDataEncoder().encode(
-      args as SetVendorApprovedInstructionDataArgs,
-    ),
+    data: getRevokeVendorInstructionDataEncoder().encode({}),
     programAddress,
-  } as SetVendorApprovedInstruction<
+  } as RevokeVendorInstruction<
     TProgramAddress,
     ResolvedInstructionAccountMeta<
-      TAccountAuthority,
-      InstructionAccountInputAddress<TAccountAuthority>
+      TAccountSigner,
+      InstructionAccountInputAddress<TAccountSigner>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountRole,
+      InstructionAccountInputAddress<TAccountRole>
     >,
     ResolvedInstructionAccountMeta<
       TAccountAidProgram,
@@ -210,33 +210,34 @@ export function getSetVendorApprovedInstruction<
   >);
 }
 
-export type ParsedSetVendorApprovedInstruction<
+export type ParsedRevokeVendorInstruction<
   TProgram extends string = typeof RELIEFVAULT_PROGRAM_ADDRESS,
   TAccountMetas extends readonly AccountMeta[] = readonly AccountMeta[],
 > = {
   programAddress: Address<TProgram>;
   accounts: {
-    authority: TAccountMetas[0];
-    aidProgram: TAccountMetas[1];
-    vendor: TAccountMetas[2];
+    signer: TAccountMetas[0];
+    role: TAccountMetas[1];
+    aidProgram: TAccountMetas[2];
+    vendor: TAccountMetas[3];
   };
-  data: SetVendorApprovedInstructionData;
+  data: RevokeVendorInstructionData;
 };
 
-export function parseSetVendorApprovedInstruction<
+export function parseRevokeVendorInstruction<
   TProgram extends string,
   TAccountMetas extends readonly AccountMeta[],
 >(
   instruction: Instruction<TProgram> &
     InstructionWithAccounts<TAccountMetas> &
     InstructionWithData<ReadonlyUint8Array>,
-): ParsedSetVendorApprovedInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 3) {
+): ParsedRevokeVendorInstruction<TProgram, TAccountMetas> {
+  if (instruction.accounts.length < 4) {
     throw new SolanaError(
       SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS,
       {
         actualAccountMetas: instruction.accounts.length,
-        expectedAccountMetas: 3,
+        expectedAccountMetas: 4,
       },
     );
   }
@@ -249,10 +250,11 @@ export function parseSetVendorApprovedInstruction<
   return {
     programAddress: instruction.programAddress,
     accounts: {
-      authority: getNextAccount(),
+      signer: getNextAccount(),
+      role: getNextAccount(),
       aidProgram: getNextAccount(),
       vendor: getNextAccount(),
     },
-    data: getSetVendorApprovedInstructionDataDecoder().decode(instruction.data),
+    data: getRevokeVendorInstructionDataDecoder().decode(instruction.data),
   };
 }

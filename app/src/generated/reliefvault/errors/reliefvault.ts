@@ -33,7 +33,7 @@ export const RELIEFVAULT_ERROR__PROGRAM_CLOSED = 0x1776; // 6006
 export const RELIEFVAULT_ERROR__PROGRAM_STILL_ACTIVE = 0x1777; // 6007
 /** VaultInsufficient: Vault does not hold enough funds */
 export const RELIEFVAULT_ERROR__VAULT_INSUFFICIENT = 0x1778; // 6008
-/** Unauthorized: Only the programme authority can do this */
+/** Unauthorized: Signer is not allowed to do this */
 export const RELIEFVAULT_ERROR__UNAUTHORIZED = 0x1779; // 6009
 /** WrongMint: Token account uses the wrong mint */
 export const RELIEFVAULT_ERROR__WRONG_MINT = 0x177a; // 6010
@@ -51,47 +51,91 @@ export const RELIEFVAULT_ERROR__WRONG_VENDOR_ACCOUNT = 0x177f; // 6015
 export const RELIEFVAULT_ERROR__WRONG_REFUND_ACCOUNT = 0x1780; // 6016
 /** UnsupportedTokenProgram: Only the classic SPL Token program is supported */
 export const RELIEFVAULT_ERROR__UNSUPPORTED_TOKEN_PROGRAM = 0x1781; // 6017
+/** AdminCannotHoldRole: The org admin cannot hold an operational role */
+export const RELIEFVAULT_ERROR__ADMIN_CANNOT_HOLD_ROLE = 0x1782; // 6018
+/** RoleRevoked: This key's role has been revoked */
+export const RELIEFVAULT_ERROR__ROLE_REVOKED = 0x1783; // 6019
+/** WrongRole: This key does not hold the role this action needs */
+export const RELIEFVAULT_ERROR__WRONG_ROLE = 0x1784; // 6020
+/** PlannerCannotApprove: The person who planned a cycle cannot approve it */
+export const RELIEFVAULT_ERROR__PLANNER_CANNOT_APPROVE = 0x1785; // 6021
+/** ProposerCannotApprove: The person who proposed a vendor cannot approve it */
+export const RELIEFVAULT_ERROR__PROPOSER_CANNOT_APPROVE = 0x1786; // 6022
+/** CycleNotPlanned: Cycle is not awaiting approval */
+export const RELIEFVAULT_ERROR__CYCLE_NOT_PLANNED = 0x1787; // 6023
+/** CycleNotApproved: Cycle has not been approved */
+export const RELIEFVAULT_ERROR__CYCLE_NOT_APPROVED = 0x1788; // 6024
+/** CycleClosed: Cycle is already closed */
+export const RELIEFVAULT_ERROR__CYCLE_CLOSED = 0x1789; // 6025
+/** CycleStillOpen: Cycle window and grace have not ended */
+export const RELIEFVAULT_ERROR__CYCLE_STILL_OPEN = 0x178a; // 6026
+/** VendorNotProposed: Vendor is not awaiting approval */
+export const RELIEFVAULT_ERROR__VENDOR_NOT_PROPOSED = 0x178b; // 6027
+/** MissingVoucherCycle: The cycle of the unspent voucher must be supplied */
+export const RELIEFVAULT_ERROR__MISSING_VOUCHER_CYCLE = 0x178c; // 6028
 
 export type ReliefvaultError =
+  | typeof RELIEFVAULT_ERROR__ADMIN_CANNOT_HOLD_ROLE
   | typeof RELIEFVAULT_ERROR__ALREADY_CLAIMED_THIS_CYCLE
+  | typeof RELIEFVAULT_ERROR__CYCLE_CLOSED
+  | typeof RELIEFVAULT_ERROR__CYCLE_NOT_APPROVED
   | typeof RELIEFVAULT_ERROR__CYCLE_NOT_CLAIMABLE
+  | typeof RELIEFVAULT_ERROR__CYCLE_NOT_PLANNED
+  | typeof RELIEFVAULT_ERROR__CYCLE_STILL_OPEN
   | typeof RELIEFVAULT_ERROR__INSUFFICIENT_VOUCHER
   | typeof RELIEFVAULT_ERROR__INVALID_PARAMS
   | typeof RELIEFVAULT_ERROR__MISSING_TOKEN_ACCOUNT
+  | typeof RELIEFVAULT_ERROR__MISSING_VOUCHER_CYCLE
   | typeof RELIEFVAULT_ERROR__NOT_ENROLLED
   | typeof RELIEFVAULT_ERROR__NOT_VOUCHER_MODE
   | typeof RELIEFVAULT_ERROR__OVERFLOW
+  | typeof RELIEFVAULT_ERROR__PLANNER_CANNOT_APPROVE
   | typeof RELIEFVAULT_ERROR__PROGRAM_CLOSED
   | typeof RELIEFVAULT_ERROR__PROGRAM_STILL_ACTIVE
+  | typeof RELIEFVAULT_ERROR__PROPOSER_CANNOT_APPROVE
+  | typeof RELIEFVAULT_ERROR__ROLE_REVOKED
   | typeof RELIEFVAULT_ERROR__UNAUTHORIZED
   | typeof RELIEFVAULT_ERROR__UNSUPPORTED_TOKEN_PROGRAM
   | typeof RELIEFVAULT_ERROR__VAULT_INSUFFICIENT
   | typeof RELIEFVAULT_ERROR__VENDOR_NOT_APPROVED
+  | typeof RELIEFVAULT_ERROR__VENDOR_NOT_PROPOSED
   | typeof RELIEFVAULT_ERROR__VOUCHER_EXPIRED
   | typeof RELIEFVAULT_ERROR__WRONG_MINT
   | typeof RELIEFVAULT_ERROR__WRONG_REFUND_ACCOUNT
+  | typeof RELIEFVAULT_ERROR__WRONG_ROLE
   | typeof RELIEFVAULT_ERROR__WRONG_VENDOR_ACCOUNT;
 
 let reliefvaultErrorMessages: Record<ReliefvaultError, string> | undefined;
 if (process.env["NODE_ENV"] !== "production") {
   reliefvaultErrorMessages = {
+    [RELIEFVAULT_ERROR__ADMIN_CANNOT_HOLD_ROLE]: `The org admin cannot hold an operational role`,
     [RELIEFVAULT_ERROR__ALREADY_CLAIMED_THIS_CYCLE]: `Already claimed for this cycle`,
+    [RELIEFVAULT_ERROR__CYCLE_CLOSED]: `Cycle is already closed`,
+    [RELIEFVAULT_ERROR__CYCLE_NOT_APPROVED]: `Cycle has not been approved`,
     [RELIEFVAULT_ERROR__CYCLE_NOT_CLAIMABLE]: `This cycle cannot be claimed now`,
+    [RELIEFVAULT_ERROR__CYCLE_NOT_PLANNED]: `Cycle is not awaiting approval`,
+    [RELIEFVAULT_ERROR__CYCLE_STILL_OPEN]: `Cycle window and grace have not ended`,
     [RELIEFVAULT_ERROR__INSUFFICIENT_VOUCHER]: `Not enough voucher balance`,
     [RELIEFVAULT_ERROR__INVALID_PARAMS]: `Invalid parameters`,
     [RELIEFVAULT_ERROR__MISSING_TOKEN_ACCOUNT]: `Recipient token account is required in cash mode`,
+    [RELIEFVAULT_ERROR__MISSING_VOUCHER_CYCLE]: `The cycle of the unspent voucher must be supplied`,
     [RELIEFVAULT_ERROR__NOT_ENROLLED]: `Recipient is not enrolled or is inactive`,
     [RELIEFVAULT_ERROR__NOT_VOUCHER_MODE]: `Programme is not in voucher mode`,
     [RELIEFVAULT_ERROR__OVERFLOW]: `Arithmetic overflow`,
+    [RELIEFVAULT_ERROR__PLANNER_CANNOT_APPROVE]: `The person who planned a cycle cannot approve it`,
     [RELIEFVAULT_ERROR__PROGRAM_CLOSED]: `Programme is closed`,
     [RELIEFVAULT_ERROR__PROGRAM_STILL_ACTIVE]: `Programme is still active`,
-    [RELIEFVAULT_ERROR__UNAUTHORIZED]: `Only the programme authority can do this`,
+    [RELIEFVAULT_ERROR__PROPOSER_CANNOT_APPROVE]: `The person who proposed a vendor cannot approve it`,
+    [RELIEFVAULT_ERROR__ROLE_REVOKED]: `This key's role has been revoked`,
+    [RELIEFVAULT_ERROR__UNAUTHORIZED]: `Signer is not allowed to do this`,
     [RELIEFVAULT_ERROR__UNSUPPORTED_TOKEN_PROGRAM]: `Only the classic SPL Token program is supported`,
     [RELIEFVAULT_ERROR__VAULT_INSUFFICIENT]: `Vault does not hold enough funds`,
     [RELIEFVAULT_ERROR__VENDOR_NOT_APPROVED]: `Vendor is not approved for this programme`,
+    [RELIEFVAULT_ERROR__VENDOR_NOT_PROPOSED]: `Vendor is not awaiting approval`,
     [RELIEFVAULT_ERROR__VOUCHER_EXPIRED]: `Voucher has expired`,
     [RELIEFVAULT_ERROR__WRONG_MINT]: `Token account uses the wrong mint`,
     [RELIEFVAULT_ERROR__WRONG_REFUND_ACCOUNT]: `Refund token account is not owned by refund_to`,
+    [RELIEFVAULT_ERROR__WRONG_ROLE]: `This key does not hold the role this action needs`,
     [RELIEFVAULT_ERROR__WRONG_VENDOR_ACCOUNT]: `Vendor token account is not owned by the vendor`,
   };
 }
