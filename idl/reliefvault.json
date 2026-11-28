@@ -6,9 +6,102 @@
     "spec": "0.1.0",
     "description": "Created with Anchor"
   },
+  "docs": [
+    "Segregation of duties, enforced here rather than by policy:",
+    "- the org admin assigns roles and can hold none itself;",
+    "- a key holds exactly one role (one Role PDA per org and key);",
+    "- whoever planned a cycle can never approve it, and whoever proposed a",
+    "vendor can never approve it, even after being reassigned to Finance.",
+    "Distinct keys, not distinct humans: the program cannot see who holds a key."
+  ],
   "instructions": [
     {
+      "name": "approve_cycle",
+      "docs": [
+        "Finance approves a planned cycle. The planner can never approve it."
+      ],
+      "discriminator": [
+        74,
+        175,
+        122,
+        160,
+        158,
+        82,
+        132,
+        113
+      ],
+      "accounts": [
+        {
+          "name": "approver",
+          "signer": true
+        },
+        {
+          "name": "role",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  111,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "aid_program.org",
+                "account": "AidProgram"
+              },
+              {
+                "kind": "account",
+                "path": "approver"
+              }
+            ]
+          }
+        },
+        {
+          "name": "aid_program"
+        },
+        {
+          "name": "cycle",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  121,
+                  99,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "aid_program"
+              },
+              {
+                "kind": "arg",
+                "path": "index"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "index",
+          "type": "u32"
+        }
+      ]
+    },
+    {
       "name": "approve_vendor",
+      "docs": [
+        "Finance approves a proposed vendor. The proposer can never approve it."
+      ],
       "discriminator": [
         218,
         39,
@@ -21,12 +114,33 @@
       ],
       "accounts": [
         {
-          "name": "authority",
-          "writable": true,
-          "signer": true,
-          "relations": [
-            "aid_program"
-          ]
+          "name": "approver",
+          "signer": true
+        },
+        {
+          "name": "role",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  111,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "aid_program.org",
+                "account": "AidProgram"
+              },
+              {
+                "kind": "account",
+                "path": "approver"
+              }
+            ]
+          }
         },
         {
           "name": "aid_program"
@@ -52,29 +166,21 @@
                 "path": "aid_program"
               },
               {
-                "kind": "arg",
-                "path": "wallet"
+                "kind": "account",
+                "path": "vendor.wallet",
+                "account": "Vendor"
               }
             ]
           }
-        },
-        {
-          "name": "system_program",
-          "address": "11111111111111111111111111111111"
         }
       ],
-      "args": [
-        {
-          "name": "wallet",
-          "type": "pubkey"
-        }
-      ]
+      "args": []
     },
     {
       "name": "claim",
       "docs": [
-        "Recipient claims their entitlement for `cycle`: the current cycle, or the",
-        "previous one while still inside its grace window. Once per cycle."
+        "Recipient claims their entitlement for an approved cycle, inside its window",
+        "(or its grace period). Once per cycle, and never an older cycle than the last."
       ],
       "discriminator": [
         62,
@@ -97,6 +203,32 @@
         {
           "name": "aid_program",
           "writable": true
+        },
+        {
+          "name": "cycle",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  121,
+                  99,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "aid_program"
+              },
+              {
+                "kind": "arg",
+                "path": "cycle_index"
+              }
+            ]
+          }
         },
         {
           "name": "recipient",
@@ -127,6 +259,14 @@
               }
             ]
           }
+        },
+        {
+          "name": "voucher_cycle",
+          "docs": [
+            "The cycle of the recipient's previous unspent voucher, if any."
+          ],
+          "writable": true,
+          "optional": true
         },
         {
           "name": "mint",
@@ -205,15 +345,70 @@
       ],
       "args": [
         {
+          "name": "cycle_index",
+          "type": "u32"
+        }
+      ]
+    },
+    {
+      "name": "close_cycle",
+      "docs": [
+        "Anyone can close a cycle once its window and grace have passed. Unspent",
+        "vouchers from it lapse and their reservation in the vault is released."
+      ],
+      "discriminator": [
+        230,
+        120,
+        116,
+        239,
+        41,
+        4,
+        44,
+        103
+      ],
+      "accounts": [
+        {
+          "name": "aid_program",
+          "writable": true
+        },
+        {
           "name": "cycle",
-          "type": "i64"
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  121,
+                  99,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "aid_program"
+              },
+              {
+                "kind": "arg",
+                "path": "index"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "index",
+          "type": "u32"
         }
       ]
     },
     {
       "name": "close_program",
       "docs": [
-        "NGO ends the programme early. Leftover funds can then only go to refund_to."
+        "Finance ends the programme early. Leftover funds can then only go to refund_to."
       ],
       "discriminator": [
         148,
@@ -227,11 +422,33 @@
       ],
       "accounts": [
         {
-          "name": "authority",
-          "signer": true,
-          "relations": [
-            "aid_program"
-          ]
+          "name": "approver",
+          "signer": true
+        },
+        {
+          "name": "role",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  111,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "aid_program.org",
+                "account": "AidProgram"
+              },
+              {
+                "kind": "account",
+                "path": "approver"
+              }
+            ]
+          }
         },
         {
           "name": "aid_program",
@@ -243,8 +460,8 @@
     {
       "name": "create_program",
       "docs": [
-        "NGO creates an aid programme. `refund_to` (the donor) is fixed here and",
-        "can never be changed: leftover funds can only go back to it."
+        "A programme manager creates an aid programme. `refund_to` (the donor) is",
+        "fixed here forever: leftover funds can only go back to it."
       ],
       "discriminator": [
         62,
@@ -258,9 +475,40 @@
       ],
       "accounts": [
         {
-          "name": "authority",
+          "name": "payer",
           "writable": true,
           "signer": true
+        },
+        {
+          "name": "manager",
+          "signer": true
+        },
+        {
+          "name": "org"
+        },
+        {
+          "name": "role",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  111,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "org"
+              },
+              {
+                "kind": "account",
+                "path": "manager"
+              }
+            ]
+          }
         },
         {
           "name": "aid_program",
@@ -281,7 +529,7 @@
               },
               {
                 "kind": "account",
-                "path": "authority"
+                "path": "org"
               },
               {
                 "kind": "arg",
@@ -373,14 +621,6 @@
           "type": "u64"
         },
         {
-          "name": "entitlement_per_cycle",
-          "type": "u64"
-        },
-        {
-          "name": "cycle_length_secs",
-          "type": "i64"
-        },
-        {
           "name": "end_ts",
           "type": "i64"
         },
@@ -412,12 +652,38 @@
       ],
       "accounts": [
         {
-          "name": "authority",
+          "name": "payer",
           "writable": true,
-          "signer": true,
-          "relations": [
-            "aid_program"
-          ]
+          "signer": true
+        },
+        {
+          "name": "officer",
+          "signer": true
+        },
+        {
+          "name": "role",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  111,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "aid_program.org",
+                "account": "AidProgram"
+              },
+              {
+                "kind": "account",
+                "path": "officer"
+              }
+            ]
+          }
         },
         {
           "name": "aid_program",
@@ -568,10 +834,328 @@
       ]
     },
     {
+      "name": "init_org",
+      "discriminator": [
+        159,
+        225,
+        34,
+        170,
+        187,
+        34,
+        218,
+        4
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "admin",
+          "signer": true
+        },
+        {
+          "name": "org",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  111,
+                  114,
+                  103
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "admin"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "name_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "plan_cycle",
+      "docs": [
+        "Programme manager plans the next cycle. The vault must already hold enough",
+        "free funds to pay every active recipient this cycle's entitlement."
+      ],
+      "discriminator": [
+        165,
+        156,
+        185,
+        157,
+        26,
+        183,
+        169,
+        155
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "manager",
+          "signer": true
+        },
+        {
+          "name": "role",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  111,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "aid_program.org",
+                "account": "AidProgram"
+              },
+              {
+                "kind": "account",
+                "path": "manager"
+              }
+            ]
+          }
+        },
+        {
+          "name": "aid_program",
+          "writable": true
+        },
+        {
+          "name": "cycle",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  121,
+                  99,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "aid_program"
+              },
+              {
+                "kind": "arg",
+                "path": "index"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint",
+          "relations": [
+            "aid_program"
+          ]
+        },
+        {
+          "name": "vault",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "aid_program"
+              },
+              {
+                "kind": "account",
+                "path": "token_program"
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "index",
+          "type": "u32"
+        },
+        {
+          "name": "entitlement",
+          "type": "u64"
+        },
+        {
+          "name": "opens_ts",
+          "type": "i64"
+        },
+        {
+          "name": "closes_ts",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "propose_vendor",
+      "discriminator": [
+        168,
+        36,
+        12,
+        67,
+        252,
+        171,
+        244,
+        124
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "manager",
+          "signer": true
+        },
+        {
+          "name": "role",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  111,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "aid_program.org",
+                "account": "AidProgram"
+              },
+              {
+                "kind": "account",
+                "path": "manager"
+              }
+            ]
+          }
+        },
+        {
+          "name": "aid_program"
+        },
+        {
+          "name": "vendor",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  101,
+                  110,
+                  100,
+                  111,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "aid_program"
+              },
+              {
+                "kind": "arg",
+                "path": "wallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "wallet",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "redeem",
       "docs": [
-        "Voucher mode: recipient pays an approved vendor from their voucher.",
-        "The vendor is paid from the vault in the same transaction."
+        "Voucher mode: the recipient signs to pay an approved vendor from their",
+        "voucher for `cycle_index`. The vendor is paid from the vault in the same transaction."
       ],
       "discriminator": [
         184,
@@ -591,6 +1175,32 @@
         {
           "name": "aid_program",
           "writable": true
+        },
+        {
+          "name": "cycle",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  121,
+                  99,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "aid_program"
+              },
+              {
+                "kind": "arg",
+                "path": "cycle_index"
+              }
+            ]
+          }
         },
         {
           "name": "recipient",
@@ -723,13 +1333,156 @@
       ],
       "args": [
         {
+          "name": "cycle_index",
+          "type": "u32"
+        },
+        {
           "name": "amount",
           "type": "u64"
         }
       ]
     },
     {
+      "name": "revoke_role",
+      "discriminator": [
+        179,
+        232,
+        2,
+        180,
+        48,
+        227,
+        82,
+        7
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "org"
+          ]
+        },
+        {
+          "name": "org"
+        },
+        {
+          "name": "role",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  111,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "org"
+              },
+              {
+                "kind": "arg",
+                "path": "key"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "key",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "revoke_vendor",
+      "docs": [
+        "Programme manager or Finance can revoke a vendor at any time. Revocation is final."
+      ],
+      "discriminator": [
+        175,
+        178,
+        90,
+        119,
+        183,
+        254,
+        103,
+        185
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "signer": true
+        },
+        {
+          "name": "role",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  111,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "aid_program.org",
+                "account": "AidProgram"
+              },
+              {
+                "kind": "account",
+                "path": "signer"
+              }
+            ]
+          }
+        },
+        {
+          "name": "aid_program"
+        },
+        {
+          "name": "vendor",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  101,
+                  110,
+                  100,
+                  111,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "aid_program"
+              },
+              {
+                "kind": "account",
+                "path": "vendor.wallet",
+                "account": "Vendor"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "set_recipient_active",
+      "docs": [
+        "Field officer deactivates or reactivates a recipient. Deactivation forfeits",
+        "any unspent voucher; pass that voucher's cycle so its reservation is released."
+      ],
       "discriminator": [
         173,
         246,
@@ -742,11 +1495,33 @@
       ],
       "accounts": [
         {
-          "name": "authority",
-          "signer": true,
-          "relations": [
-            "aid_program"
-          ]
+          "name": "officer",
+          "signer": true
+        },
+        {
+          "name": "role",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  111,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "aid_program.org",
+                "account": "AidProgram"
+              },
+              {
+                "kind": "account",
+                "path": "officer"
+              }
+            ]
+          }
         },
         {
           "name": "aid_program",
@@ -782,6 +1557,14 @@
               }
             ]
           }
+        },
+        {
+          "name": "voucher_cycle",
+          "docs": [
+            "The cycle of the recipient's unspent voucher, if any."
+          ],
+          "writable": true,
+          "optional": true
         }
       ],
       "args": [
@@ -792,61 +1575,78 @@
       ]
     },
     {
-      "name": "set_vendor_approved",
+      "name": "set_role",
+      "docs": [
+        "Admin grants `kind` to `key`. Re-granting a revoked key reuses its Role account."
+      ],
       "discriminator": [
-        34,
-        56,
-        186,
-        230,
-        127,
-        134,
-        102,
-        203
+        77,
+        78,
+        62,
+        233,
+        192,
+        61,
+        199,
+        190
       ],
       "accounts": [
         {
-          "name": "authority",
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "admin",
           "signer": true,
           "relations": [
-            "aid_program"
+            "org"
           ]
         },
         {
-          "name": "aid_program"
+          "name": "org"
         },
         {
-          "name": "vendor",
+          "name": "role",
           "writable": true,
           "pda": {
             "seeds": [
               {
                 "kind": "const",
                 "value": [
-                  118,
-                  101,
-                  110,
-                  100,
+                  114,
                   111,
-                  114
+                  108,
+                  101
                 ]
               },
               {
                 "kind": "account",
-                "path": "aid_program"
+                "path": "org"
               },
               {
-                "kind": "account",
-                "path": "vendor.wallet",
-                "account": "Vendor"
+                "kind": "arg",
+                "path": "key"
               }
             ]
           }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
         }
       ],
       "args": [
         {
-          "name": "approved",
-          "type": "bool"
+          "name": "key",
+          "type": "pubkey"
+        },
+        {
+          "name": "kind",
+          "type": {
+            "defined": {
+              "name": "RoleKind"
+            }
+          }
         }
       ]
     },
@@ -960,6 +1760,32 @@
       ]
     },
     {
+      "name": "Cycle",
+      "discriminator": [
+        189,
+        110,
+        197,
+        59,
+        103,
+        0,
+        241,
+        115
+      ]
+    },
+    {
+      "name": "Org",
+      "discriminator": [
+        33,
+        88,
+        128,
+        218,
+        37,
+        86,
+        39,
+        107
+      ]
+    },
+    {
       "name": "Recipient",
       "discriminator": [
         80,
@@ -970,6 +1796,19 @@
         251,
         21,
         148
+      ]
+    },
+    {
+      "name": "Role",
+      "discriminator": [
+        46,
+        219,
+        197,
+        24,
+        233,
+        249,
+        253,
+        154
       ]
     },
     {
@@ -1001,6 +1840,45 @@
       ]
     },
     {
+      "name": "CycleApproved",
+      "discriminator": [
+        4,
+        139,
+        63,
+        125,
+        128,
+        91,
+        25,
+        202
+      ]
+    },
+    {
+      "name": "CycleClosed",
+      "discriminator": [
+        221,
+        230,
+        223,
+        134,
+        200,
+        100,
+        203,
+        231
+      ]
+    },
+    {
+      "name": "CyclePlanned",
+      "discriminator": [
+        246,
+        61,
+        219,
+        180,
+        223,
+        69,
+        226,
+        81
+      ]
+    },
+    {
       "name": "Enrolled",
       "discriminator": [
         129,
@@ -1024,6 +1902,19 @@
         12,
         201,
         177
+      ]
+    },
+    {
+      "name": "ProgramCreated",
+      "discriminator": [
+        208,
+        138,
+        216,
+        141,
+        52,
+        119,
+        226,
+        79
       ]
     },
     {
@@ -1053,6 +1944,32 @@
       ]
     },
     {
+      "name": "RoleRevoked",
+      "discriminator": [
+        167,
+        183,
+        52,
+        229,
+        126,
+        206,
+        62,
+        61
+      ]
+    },
+    {
+      "name": "RoleSet",
+      "discriminator": [
+        188,
+        56,
+        139,
+        81,
+        114,
+        65,
+        108,
+        196
+      ]
+    },
+    {
       "name": "VendorApproved",
       "discriminator": [
         191,
@@ -1063,6 +1980,32 @@
         183,
         106,
         46
+      ]
+    },
+    {
+      "name": "VendorProposed",
+      "discriminator": [
+        179,
+        185,
+        133,
+        70,
+        55,
+        157,
+        62,
+        56
+      ]
+    },
+    {
+      "name": "VendorRevoked",
+      "discriminator": [
+        24,
+        80,
+        115,
+        88,
+        59,
+        78,
+        22,
+        191
       ]
     }
   ],
@@ -1115,7 +2058,7 @@
     {
       "code": 6009,
       "name": "Unauthorized",
-      "msg": "Only the programme authority can do this"
+      "msg": "Signer is not allowed to do this"
     },
     {
       "code": 6010,
@@ -1156,6 +2099,61 @@
       "code": 6017,
       "name": "UnsupportedTokenProgram",
       "msg": "Only the classic SPL Token program is supported"
+    },
+    {
+      "code": 6018,
+      "name": "AdminCannotHoldRole",
+      "msg": "The org admin cannot hold an operational role"
+    },
+    {
+      "code": 6019,
+      "name": "RoleRevoked",
+      "msg": "This key's role has been revoked"
+    },
+    {
+      "code": 6020,
+      "name": "WrongRole",
+      "msg": "This key does not hold the role this action needs"
+    },
+    {
+      "code": 6021,
+      "name": "PlannerCannotApprove",
+      "msg": "The person who planned a cycle cannot approve it"
+    },
+    {
+      "code": 6022,
+      "name": "ProposerCannotApprove",
+      "msg": "The person who proposed a vendor cannot approve it"
+    },
+    {
+      "code": 6023,
+      "name": "CycleNotPlanned",
+      "msg": "Cycle is not awaiting approval"
+    },
+    {
+      "code": 6024,
+      "name": "CycleNotApproved",
+      "msg": "Cycle has not been approved"
+    },
+    {
+      "code": 6025,
+      "name": "CycleClosed",
+      "msg": "Cycle is already closed"
+    },
+    {
+      "code": 6026,
+      "name": "CycleStillOpen",
+      "msg": "Cycle window and grace have not ended"
+    },
+    {
+      "code": 6027,
+      "name": "VendorNotProposed",
+      "msg": "Vendor is not awaiting approval"
+    },
+    {
+      "code": 6028,
+      "name": "MissingVoucherCycle",
+      "msg": "The cycle of the unspent voucher must be supplied"
     }
   ],
   "types": [
@@ -1165,7 +2163,11 @@
         "kind": "struct",
         "fields": [
           {
-            "name": "authority",
+            "name": "org",
+            "type": "pubkey"
+          },
+          {
+            "name": "created_by",
             "type": "pubkey"
           },
           {
@@ -1181,15 +2183,7 @@
             "type": "u64"
           },
           {
-            "name": "entitlement_per_cycle",
-            "type": "u64"
-          },
-          {
-            "name": "cycle_length_secs",
-            "type": "i64"
-          },
-          {
-            "name": "start_ts",
+            "name": "created_ts",
             "type": "i64"
           },
           {
@@ -1209,7 +2203,15 @@
             "type": "bool"
           },
           {
+            "name": "cycle_count",
+            "type": "u32"
+          },
+          {
             "name": "recipient_count",
+            "type": "u64"
+          },
+          {
+            "name": "active_recipients",
             "type": "u64"
           },
           {
@@ -1231,7 +2233,7 @@
           {
             "name": "outstanding_vouchers",
             "docs": [
-              "Voucher value issued but not yet redeemed (voucher mode). Reserved in the vault."
+              "Voucher value issued but not yet redeemed or lapsed. Reserved in the vault."
             ],
             "type": "u64"
           },
@@ -1256,16 +2258,176 @@
             "type": "pubkey"
           },
           {
+            "name": "cycle",
+            "type": "u32"
+          },
+          {
             "name": "amount",
             "type": "u64"
           },
           {
-            "name": "cycle",
+            "name": "voucher",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Cycle",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "aid_program",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u32"
+          },
+          {
+            "name": "entitlement",
+            "type": "u64"
+          },
+          {
+            "name": "opens_ts",
             "type": "i64"
           },
           {
-            "name": "voucher",
-            "type": "bool"
+            "name": "closes_ts",
+            "type": "i64"
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "CycleStatus"
+              }
+            }
+          },
+          {
+            "name": "planned_by",
+            "type": "pubkey"
+          },
+          {
+            "name": "approved_by",
+            "type": "pubkey"
+          },
+          {
+            "name": "total_issued",
+            "type": "u64"
+          },
+          {
+            "name": "total_redeemed",
+            "type": "u64"
+          },
+          {
+            "name": "released",
+            "docs": [
+              "Unspent voucher value that lapsed (on a later claim, deactivation or close)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "claim_count",
+            "type": "u32"
+          },
+          {
+            "name": "redemption_count",
+            "type": "u32"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CycleApproved",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "aid_program",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u32"
+          },
+          {
+            "name": "approved_by",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CycleClosed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "aid_program",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u32"
+          },
+          {
+            "name": "lapsed",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CyclePlanned",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "aid_program",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u32"
+          },
+          {
+            "name": "entitlement",
+            "type": "u64"
+          },
+          {
+            "name": "opens_ts",
+            "type": "i64"
+          },
+          {
+            "name": "closes_ts",
+            "type": "i64"
+          },
+          {
+            "name": "planned_by",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CycleStatus",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Planned"
+          },
+          {
+            "name": "Approved"
+          },
+          {
+            "name": "Closed"
           }
         ]
       }
@@ -1281,6 +2443,10 @@
           },
           {
             "name": "wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "enrolled_by",
             "type": "pubkey"
           }
         ]
@@ -1307,6 +2473,63 @@
       }
     },
     {
+      "name": "Org",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "name_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "created_ts",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ProgramCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "org",
+            "type": "pubkey"
+          },
+          {
+            "name": "aid_program",
+            "type": "pubkey"
+          },
+          {
+            "name": "created_by",
+            "type": "pubkey"
+          },
+          {
+            "name": "refund_to",
+            "type": "pubkey"
+          },
+          {
+            "name": "voucher_mode",
+            "type": "bool"
+          }
+        ]
+      }
+    },
+    {
       "name": "Recipient",
       "type": {
         "kind": "struct",
@@ -1322,6 +2545,10 @@
           {
             "name": "active",
             "type": "bool"
+          },
+          {
+            "name": "enrolled_by",
+            "type": "pubkey"
           },
           {
             "name": "last_claimed_cycle",
@@ -1364,12 +2591,12 @@
             "type": "pubkey"
           },
           {
-            "name": "amount",
-            "type": "u64"
+            "name": "cycle",
+            "type": "u32"
           },
           {
-            "name": "cycle",
-            "type": "i64"
+            "name": "amount",
+            "type": "u64"
           }
         ]
       }
@@ -1395,6 +2622,111 @@
       }
     },
     {
+      "name": "Role",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "org",
+            "type": "pubkey"
+          },
+          {
+            "name": "key",
+            "type": "pubkey"
+          },
+          {
+            "name": "kind",
+            "type": {
+              "defined": {
+                "name": "RoleKind"
+              }
+            }
+          },
+          {
+            "name": "active",
+            "type": "bool"
+          },
+          {
+            "name": "granted_by",
+            "type": "pubkey"
+          },
+          {
+            "name": "granted_ts",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RoleKind",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "ProgrammeManager"
+          },
+          {
+            "name": "Finance"
+          },
+          {
+            "name": "FieldOfficer"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RoleRevoked",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "org",
+            "type": "pubkey"
+          },
+          {
+            "name": "key",
+            "type": "pubkey"
+          },
+          {
+            "name": "kind",
+            "type": {
+              "defined": {
+                "name": "RoleKind"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "RoleSet",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "org",
+            "type": "pubkey"
+          },
+          {
+            "name": "key",
+            "type": "pubkey"
+          },
+          {
+            "name": "kind",
+            "type": {
+              "defined": {
+                "name": "RoleKind"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "Vendor",
       "type": {
         "kind": "struct",
@@ -1408,8 +2740,20 @@
             "type": "pubkey"
           },
           {
-            "name": "approved",
-            "type": "bool"
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "VendorStatus"
+              }
+            }
+          },
+          {
+            "name": "proposed_by",
+            "type": "pubkey"
+          },
+          {
+            "name": "approved_by",
+            "type": "pubkey"
           },
           {
             "name": "total_redeemed",
@@ -1438,6 +2782,67 @@
           {
             "name": "wallet",
             "type": "pubkey"
+          },
+          {
+            "name": "approved_by",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "VendorProposed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "aid_program",
+            "type": "pubkey"
+          },
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "proposed_by",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "VendorRevoked",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "aid_program",
+            "type": "pubkey"
+          },
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "revoked_by",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "VendorStatus",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Proposed"
+          },
+          {
+            "name": "Approved"
+          },
+          {
+            "name": "Revoked"
           }
         ]
       }
