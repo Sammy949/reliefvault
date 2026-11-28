@@ -414,12 +414,15 @@ function RecipientView({ s, now, busy, act }: ActProps) {
             <button className="act" disabled={busy !== null} onClick={() => act(`claim-${who}`, { action: "claim", program: p.address, role: who, cycle: c.current }, `${label} claimed cycle ${c.current}`)}>
               {busy === `claim-${who}` ? "Claiming…" : `Claim cycle ${c.current}`}
             </button>
-            {c.prevGraceOpen && (
-              <button className="act quiet" disabled={busy !== null} onClick={() => act(`claimprev-${who}`, { action: "claim", program: p.address, role: who, cycle: prev }, `${label} caught up on cycle ${prev}`)}>
-                {busy === `claimprev-${who}` ? "Claiming…" : `Catch up cycle ${prev} (grace)`}
-              </button>
-            )}
           </div>
+          {c.prevGraceOpen && (
+            <p className="small" style={{ margin: "12px 0 0" }}>
+              Missed cycle {prev}? It can still be claimed while its grace window is open.{" "}
+              <button className="text-act" disabled={busy !== null} onClick={() => act(`claimprev-${who}`, { action: "claim", program: p.address, role: who, cycle: prev }, `${label} caught up on cycle ${prev}`)}>
+                {busy === `claimprev-${who}` ? "Claiming…" : `Claim cycle ${prev}`}
+              </button>
+            </p>
+          )}
           <p className="small muted" style={{ margin: "10px 0 0" }}>
             {p.voucherMode ? `Issues a ${formatAmount(p.entitlement)} ${TOKEN_SYMBOL} voucher. The money stays in the vault until a vendor is paid.` : `Pays ${formatAmount(p.entitlement)} ${TOKEN_SYMBOL} to ${label}'s wallet.`}
           </p>

@@ -6,7 +6,7 @@
   --sheet: #f3f6f0;
   --ink: #15201a;
   --ink-soft: #4a5a50;
-  --ink-faint: #6f7d74;
+  --ink-faint: #5a685f;
   --forest: #2e5a44;
   --forest-tint: #d3e2d6;
   --brick: #8b3a2f;
@@ -277,3 +277,8 @@ button, input, select { font: inherit; color: inherit; }
   .roles-indicator { transition: none; }
 }
 .stub.plain .stub-who { white-space: normal; }
+
+/* inline text action: for a secondary action written into a sentence */
+.text-act { border: 0; background: none; padding: 0; color: var(--forest); font-weight: 650; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+.text-act:hover:not(:disabled) { color: var(--ink); }
+.text-act:disabled { color: var(--ink-faint); cursor: not-allowed; }
