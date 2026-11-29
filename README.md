@@ -1,20 +1,93 @@
 # ReliefVault
 
+ReliefVault is a Solana program and web app for voucher-based humanitarian aid. A donor funds a programme vault with a test stablecoin (dUSDC). Staff hold on-chain roles: a manager plans each aid cycle and proposes shops, and a different person in Finance must approve them. Recipients claim one voucher per cycle and spend it at an approved shop, and the shop is paid from the vault in the same transaction. Every refusal (a second claim, an unapproved shop, a planner approving their own plan) is a failed transaction on-chain with the program's reason. Leftover funds can only go back to the donor's refund address. It runs on Solana devnet and has not been audited.
+
+- Live demo: https://reliefvault.vercel.app (devnet, test dUSDC)
+- Program ID (devnet): GtFgZ4kroj12dYtPUvaZzYbWAfGFXdUXuG3C44iDxCT2 ([explorer](https://explorer.solana.com/address/GtFgZ4kroj12dYtPUvaZzYbWAfGFXdUXuG3C44iDxCT2?cluster=devnet))
+- Demo video: VIDEO_LINK_PLACEHOLDER (link added at submission)
+- Tracks entered: Best App Overall, Best DeFi
+- Program size: 17 instructions, 29 named errors, 20 LiteSVM tests
+- Repo map for agents: [AGENTS.md](AGENTS.md). Jump to: [Qualification checklist](#qualification-checklist), [Claims to code](#claims-to-code), [Verify it yourself](#verify-it-yourself)
+
 In a voucher aid programme, a recipient hands a voucher to a pharmacy, and then the paperwork starts. The pharmacy waits to be paid. The NGO reconciles vendor claims against its own records. The donor gets a report weeks later and has to trust it.
 
 ReliefVault puts the money and the rules in one place. A Solana program holds the programme's USDC, decides who can claim and where vouchers can be spent, and pays the vendor in the same transaction the recipient approves. The donor, the NGO and the vendor all read the same record.
 
 ![ReliefVault console: vault balance, paid to vendors, reserved vouchers, the next actions and the latest on-chain activity](assets/console-overview.png)
 
-- **Live demo:** [reliefvault.vercel.app](https://reliefvault.vercel.app) (devnet, test dUSDC)
-- **Program ID (devnet):** [`GtFgZ4kroj12dYtPUvaZzYbWAfGFXdUXuG3C44iDxCT2`](https://explorer.solana.com/address/GtFgZ4kroj12dYtPUvaZzYbWAfGFXdUXuG3C44iDxCT2?cluster=devnet)
-- **Demo video:** _link added at submission_
-
 **A recipient claims a voucher each cycle, spends it at an approved shop, and the shop is paid from the vault in that same transaction.** A double claim, an unapproved shop or an expired voucher is refused by the program, and the refusal lands on-chain where anyone can see it.
 
 The program decides every payout. The app predicts what the program will say and explains it, but it always sends the transaction and shows the program's answer.
 
-> Built during the Dev3pack Global hackathon (27 to 29 November 2026). It runs on Solana devnet with a test token, dUSDC. It hasn't been audited. Don't use it with real funds.
+> Built during the Dev3pack Global hackathon (27 to 29 November 2026). It runs on Solana devnet with a test token, dUSDC. It hasn't been audited, and the program's upgrade authority is still set (the deployer can upgrade it). Don't use it with real funds.
+
+## Qualification checklist
+
+| Requirement | Proof |
+| --- | --- |
+| Unique Rust program, deployed to devnet | Source: [`programs/reliefvault/src/lib.rs`](programs/reliefvault/src/lib.rs) (one Anchor program, 17 instructions). Program ID `GtFgZ4kroj12dYtPUvaZzYbWAfGFXdUXuG3C44iDxCT2`, [on Solana Explorer (devnet)](https://explorer.solana.com/address/GtFgZ4kroj12dYtPUvaZzYbWAfGFXdUXuG3C44iDxCT2?cluster=devnet). Also in [`Anchor.toml`](Anchor.toml) under `[programs.devnet]` and in the committed IDL [`idl/reliefvault.json`](idl/reliefvault.json) (`address`). |
+| Program address in README | This line: `GtFgZ4kroj12dYtPUvaZzYbWAfGFXdUXuG3C44iDxCT2` |
+| Public repo with README and setup | This README. Setup: [Run it yourself](#run-it-yourself). Licence: [MIT](LICENSE). |
+| Demo video under 3 minutes, and live demo link | Video: VIDEO_LINK_PLACEHOLDER. Live demo: https://reliefvault.vercel.app |
+| Bonus: Solana libraries and SDKs | See the list below. |
+
+Solana libraries and SDKs used:
+
+- **Anchor 1.2.1** (`anchor-lang`, `anchor-spl`): the program, [`programs/reliefvault/src/lib.rs`](programs/reliefvault/src/lib.rs), configured in [`Anchor.toml`](Anchor.toml) and [`programs/reliefvault/Cargo.toml`](programs/reliefvault/Cargo.toml).
+- **SPL Token CPI**: `transfer_checked` CPI into the classic Token program, in `fund` and in `AidProgram::pay_from_vault` ([`lib.rs`](programs/reliefvault/src/lib.rs), used by `claim`, `redeem` and `withdraw_remaining`). The vault is the programme PDA's associated token account.
+- **@solana/kit 8**: every server-side read and transaction, in [`app/src/lib/server/send.ts`](app/src/lib/server/send.ts), [`rpc.ts`](app/src/lib/server/rpc.ts), [`state.ts`](app/src/lib/server/state.ts), [`keys.ts`](app/src/lib/server/keys.ts), [`app/src/app/api/action/route.ts`](app/src/app/api/action/route.ts) and [`app/scripts/setup-devnet.ts`](app/scripts/setup-devnet.ts). Also `@solana-program/token` and `@solana-program/system`.
+- **Codama**: client generated from the Anchor IDL by [`app/scripts/codama.mjs`](app/scripts/codama.mjs) into [`app/src/generated/reliefvault/`](app/src/generated/reliefvault/) (instructions, accounts, PDAs, errors, events).
+- **LiteSVM**: the 20 program tests, [`programs/reliefvault/tests/reliefvault.rs`](programs/reliefvault/tests/reliefvault.rs).
+
+## Claims to code
+
+Every rule below is enforced by the program, not the app. File is [`programs/reliefvault/src/lib.rs`](programs/reliefvault/src/lib.rs) unless stated; tests are in [`programs/reliefvault/tests/reliefvault.rs`](programs/reliefvault/tests/reliefvault.rs).
+
+| Claim | Where it is enforced | Test that proves it |
+| --- | --- | --- |
+| Two-person rule: the person who plans a cycle can't approve it, and the person who proposes a vendor can't approve it | `approve_cycle`: `require_keys_neq!(signer, c.planned_by, PlannerCannotApprove)`. `approve_vendor`: `require_keys_neq!(signer, v.proposed_by, ProposerCannotApprove)`. The planner and proposer are stored on the `Cycle` and `Vendor` accounts. | `n1_planner_cannot_approve_own_cycle`, `n2_proposer_cannot_approve_own_vendor` |
+| The planner can't approve even after being moved to Finance | Same check in `approve_cycle`. It compares the signer to the stored `planned_by` key and runs before the role check, so a later role change doesn't help. | `n1_planner_cannot_approve_own_cycle` (reassigns the planner to Finance, approval still fails), `n2_proposer_cannot_approve_own_vendor` (same for vendors) |
+| One claim per cycle | `claim`: `require!(cycle_index > r.last_claimed_cycle, AlreadyClaimedThisCycle)`, then sets `last_claimed_cycle` | `t2_double_claim_rejected_next_cycle_ok` |
+| A vendor must be approved before it can be paid | `redeem`: `require!(vendor.status == VendorStatus::Approved, VendorNotApproved)`. The `Vendor` account is a PDA, so a shop that was never proposed fails with `AccountNotInitialized`. The `Redeem` accounts check `vendor_token.owner == vendor.wallet` (`WrongVendorAccount`). | `t4_unapproved_and_revoked_vendor_rejected` (never proposed, proposed but unapproved, revoked, and wrong token account) |
+| Over-issuance guard: vouchers can never exceed what the vault holds | `plan_cycle`: vault minus outstanding vouchers must cover entitlement × active recipients (`VaultInsufficient`). `claim`: outstanding vouchers plus this claim must not exceed the vault, checked again on every claim. | `t9_vouchers_cannot_exceed_vault` |
+| Donor-locked refund | `create_program` fixes `refund_to`. `withdraw_remaining` only runs after end date plus grace, or once closed (`ProgramStillActive`). The `WithdrawRemaining` accounts check `refund_token.owner == aid_program.refund_to` (`WrongRefundAccount`). | `t6_withdraw_only_after_end_and_only_to_refund_to`, `t6b_close_early_refunds_donor_and_blocks_claims` |
+| Classic SPL Token only | `CreateProgram` accounts: `#[account(address = anchor_spl::token::ID @ UnsupportedTokenProgram)]` on `token_program`. The vault is created there as a classic-Token associated account, and later instructions bind to that vault and its mint (`WrongMint`). | No dedicated test for `UnsupportedTokenProgram`. `wrong_mint_fund_rejected` covers funding with a different mint. |
+| Vendor counter reconciliation | `redeem` adds each payment to the vendor's on-chain `total_redeemed` and `redemption_count` and emits a `Redeemed` event. The app compares the two in `vendorSummary` ([`app/src/lib/client/csv.ts`](app/src/lib/client/csv.ts)), shown on the ledger page. | `t8_vendor_counters_match_redemptions` (counters vs token balances), `n7_cycle_totals_match_events` (cycle counters vs decoded events) |
+
+## Verify it yourself
+
+**Run the 20 tests.** You need Rust and the Solana CLI (for `cargo build-sbf`). The tests load an SBPF v2 build of the program, so build that first:
+
+```bash
+git clone https://github.com/Sammy949/reliefvault
+cd reliefvault
+./scripts/build-test-program.sh     # writes target/test-deploy/reliefvault.so
+cargo test -p reliefvault           # expect: test result: ok. 20 passed; 0 failed
+```
+
+**Check the deployment.**
+
+```bash
+solana -u devnet account GtFgZ4kroj12dYtPUvaZzYbWAfGFXdUXuG3C44iDxCT2
+# Owner: BPFLoaderUpgradeab1e11111111111111111111111
+```
+
+**Devnet transactions** from the current demo programme (29 November 2026). Open each on the explorer to read the program logs.
+
+| What | Result | Transaction |
+| --- | --- | --- |
+| Payment: Amina pays Lifeline Pharmacy 20 dUSDC; vault 2,000 → 1,980, pharmacy +20 | Success (`Redeem`) | [`465xP27b…ggN37GJ`](https://explorer.solana.com/tx/465xP27b2Hy1F3hAcFrTakxChXb9BDriZwBXvXnmCr3hBBE5ewWyNqpWbg7AFk2FX8A6r39euTgRj3o95ggN37GJ?cluster=devnet) |
+| Refusal: the manager tries to approve the cycle they planned | Failed with `PlannerCannotApprove` (6021) | [`CenPU4Cm…e5ap4D2QfnV`](https://explorer.solana.com/tx/CenPU4CMyzkzkGzvqsa31qsM1Jd4C7QoCNF17AZvTuBXrXQaFxYRPhjSVxmRsKRfbFJY7KTLjNf2e5ap4D2QfnV?cluster=devnet) |
+| Approval: Finance approves the same cycle | Success (`ApproveCycle`) | [`tTs8VyGb…rib5qPMQ2P`](https://explorer.solana.com/tx/tTs8VyGbUHFBi7a4iMaUge4HK1isMNpSK2hmchUW5iFbaddsYVZojB3HQdBQqWWQaB9Jn72XjSQc2rib5qPMQ2P?cluster=devnet) |
+| Refusal: a recipient claims the same cycle twice | Failed with `AlreadyClaimedThisCycle` (6001) | [`5wzm5aMF…T2W9rBSYhbBd`](https://explorer.solana.com/tx/5wzm5aMFrPTLGdt2ag8bQnYgAMfkkxg9WjwJZS1gqWEx3bMgT63zzcLiTKk3vxwRHieJGxRcRQ5svP5XfNMsUmpZ?cluster=devnet) |
+
+You can also create fresh ones in the [live demo](https://reliefvault.vercel.app) by following [Try it](#try-it); every receipt links its transaction.
+
+## Status: built, mocked, not solved
+
+- **Built and on devnet:** the 17-instruction program, roles and two-person approvals, cycles with voucher reservation, vendor payment in the recipient's transaction, on-chain refusals, donor-locked refund, the console, vendor app and recipient pass, the ledger with reconciliation and CSV export, sponsored fees.
+- **Mocked:** cash out to local currency (screen labelled MOCKED, nothing is sent). Key custody: the server holds a devnet key for every party so one person can drive the demo (see [Key custody](#key-custody)).
+- **Not solved:** ghost enrolment, vendor collusion and coercion at the point of payment; recipient privacy (activity is linkable on a public chain); no external audit; the program's upgrade authority is still set.
 
 ## Try it
 
@@ -77,7 +150,7 @@ On a phone, the vendor app and the pass run full screen:
 
 ## How it works
 
-One Anchor program, `reliefvault`. Accounts are PDAs derived from known seeds, so the app reads almost everything with one `getMultipleAccounts` call.
+One Anchor program, `reliefvault`, with 17 instructions. Accounts are PDAs derived from known seeds, so the app reads almost everything with one `getMultipleAccounts` call.
 
 | Account | Seeds | Holds |
 | --- | --- | --- |
@@ -168,7 +241,7 @@ Then open the console and press **Seed a demo programme**. It runs nine transact
 
 ## Privacy
 
-Version 1 is **pseudonymous but linkable**. No personal data is stored on-chain: recipients are wallet addresses, and names exist only in the demo app. But anyone with an explorer can link a recipient's wallet to the shops it paid, and the vendor list is public. It isn't private, and the roadmap under [Next](#next) is what would change that.
+ReliefVault today is **pseudonymous but linkable**. No personal data is stored on-chain: recipients are wallet addresses, and names exist only in the demo app. But anyone with an explorer can link a recipient's wallet to the shops it paid, and the vendor list is public. It isn't private, and the roadmap under [Next](#next) is what would change that.
 
 ## Key custody
 
@@ -177,6 +250,7 @@ The intended design is that recipients hold their own keys through an embedded w
 ## Limitations
 
 - **Not audited.** The program has 20 LiteSVM tests covering the rules above, including a duplicate-account regression, but no external review.
+- **Upgrade authority is still set.** The deployer key can upgrade the devnet program. A production deployment would hand it to a multisig or make the program immutable.
 - **Server-held keys.** See [Key custody](#key-custody). Anyone using the live demo acts as every party.
 - **The enrolment and vendor lists are trusted.** The program enforces who can be paid, not whether those people are real.
 - **Some RPC providers refuse `getProgramAccounts`.** The app uses it once, to find the latest programme. When a provider returns an error, it falls back to the org account's transaction history and caches the result.
