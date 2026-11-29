@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { DownloadIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Suspense, useState } from "react";
+import { DownloadGlyph } from "@/components/rv/glyphs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { WithProgramme } from "@/components/console/shell";
+import { PageSkeleton, WithProgramme } from "@/components/console/shell";
+import { useQueryParam } from "@/lib/client/use-query-param";
 import { AddressLink, Amount, Empty, PageHeader, Section } from "@/components/rv/primitives";
 import { Stub, isMoneyEntry } from "@/components/rv/stub";
 import { download, reconciliationCsv, vendorSummary, vendorSummaryCsv } from "@/lib/client/csv";
@@ -15,11 +15,16 @@ type S = AppState & { program: ProgramState };
 type Filter = "all" | "redeemed" | "rejected";
 
 export default function LedgerPage() {
-  return <WithProgramme>{(s) => <Ledger s={s} />}</WithProgramme>;
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <WithProgramme>{(s) => <Ledger s={s} />}</WithProgramme>
+    </Suspense>
+  );
 }
 
 function Ledger({ s }: { s: S }) {
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filterParam, setFilter] = useQueryParam<Filter>("show", ["all", "redeemed", "rejected"], "all");
+  const filter = filterParam ?? "all";
   const [cycle, setCycle] = useState<string>("all");
   const money = s.ledger.filter(isMoneyEntry);
   const entries = money.filter((e) => (filter === "all" ? true : e.kind === filter));
@@ -31,7 +36,7 @@ function Ledger({ s }: { s: S }) {
     <div>
       <PageHeader
         title="Ledger"
-        lede="Every redemption is a voucher stub joined to the payment it triggered. The donor, the NGO and the vendor read the same record. Rejected attempts stay on it."
+        lede="Each redemption is a voucher stub joined to the payment it triggered. Donor, NGO and vendor read the same record, rejections included."
       />
 
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -104,19 +109,38 @@ function Ledger({ s }: { s: S }) {
                   ))}
                 </SelectContent>
               </Select>
-              <Button
-                onClick={async () => {
-                  const c = cycle === "all" ? "all" : Number(cycle);
-                  download(`reliefvault-redemptions-${cycle === "all" ? "all" : `cycle-${cycle}`}.csv`, await reconciliationCsv(s, c));
-                }}
-              >
-                <DownloadIcon /> Redemptions CSV
-              </Button>
-              <Button variant="outline" onClick={() => download("reliefvault-vendor-summary.csv", vendorSummaryCsv(s))}>
-                <DownloadIcon /> Vendor summary CSV
-              </Button>
+              <ul className="divide-y divide-[var(--rule)] overflow-hidden rounded-md bg-[var(--sheet)]">
+                {[
+                  {
+                    name: "Redemptions",
+                    detail: "One row per payment, with its transaction",
+                    run: async () => {
+                      const c = cycle === "all" ? "all" : Number(cycle);
+                      download(`reliefvault-redemptions-${cycle === "all" ? "all" : `cycle-${cycle}`}.csv`, await reconciliationCsv(s, c));
+                    },
+                  },
+                  {
+                    name: "Vendor summary",
+                    detail: "Totals per vendor against the on-chain counter",
+                    run: async () => download("reliefvault-vendor-summary.csv", vendorSummaryCsv(s)),
+                  },
+                ].map((f) => (
+                  <li key={f.name}>
+                    <button
+                      onClick={f.run}
+                      className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-[var(--paper)]/60"
+                    >
+                      <span className="min-w-0">
+                        <span className="block font-medium">{f.name} <span className="font-normal text-[var(--ink-soft)]">· CSV</span></span>
+                        <span className="block text-[12.5px] text-[var(--ink-soft)]">{f.detail}</span>
+                      </span>
+                      <DownloadGlyph className="size-4 flex-none text-[var(--ink-soft)] transition-colors group-hover:text-[var(--forest)]" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
               <p className="text-[12.5px] text-[var(--ink-soft)]">
-                One row per payment with its transaction signature. Recipients appear as a salted hash, never a name.
+                Recipients appear as a salted hash, never a name.
               </p>
             </div>
           </Section>

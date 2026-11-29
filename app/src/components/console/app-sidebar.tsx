@@ -2,18 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  CalendarRangeIcon,
-  ChevronsUpDownIcon,
-  GlobeIcon,
-  LayoutGridIcon,
-  QrCodeIcon,
-  ReceiptTextIcon,
-  ScrollTextIcon,
-  SmartphoneIcon,
-  StoreIcon,
-  UsersIcon,
-} from "lucide-react";
+import { CodeGlyph, CounterGlyph, CycleGlyph, OpenRecordGlyph, PassGlyph, PhoneGlyph, StampGlyph, StubGlyph, SwapGlyph, VaultGlyph } from "@/components/rv/glyphs";
 import {
   Sidebar,
   SidebarContent,
@@ -42,18 +31,18 @@ import { PARTY_INFO, STAFF, type Staff } from "@/lib/parties";
 import { usePendingFor } from "./pending";
 
 const NAV = [
-  { href: "/", label: "Overview", icon: LayoutGridIcon },
-  { href: "/ledger", label: "Ledger", icon: ReceiptTextIcon },
-  { href: "/cycles", label: "Cycles", icon: CalendarRangeIcon, badge: "cycles" as const },
-  { href: "/vendors", label: "Vendors", icon: StoreIcon, badge: "vendors" as const },
-  { href: "/recipients", label: "Recipients", icon: UsersIcon },
-  { href: "/audit", label: "Audit log", icon: ScrollTextIcon },
+  { href: "/", label: "Overview", icon: VaultGlyph },
+  { href: "/ledger", label: "Ledger", icon: StubGlyph },
+  { href: "/cycles", label: "Cycles", icon: CycleGlyph, badge: "cycles" as const },
+  { href: "/vendors", label: "Vendors", icon: CounterGlyph, badge: "vendors" as const },
+  { href: "/recipients", label: "Recipients", icon: PassGlyph },
+  { href: "/audit", label: "Audit log", icon: StampGlyph },
 ];
 
 const SURFACES = [
-  { href: "/vendor", label: "Vendor app", icon: SmartphoneIcon },
-  { href: "/pass/amina", label: "Recipient pass", icon: QrCodeIcon },
-  { href: "/programme", label: "Public page", icon: GlobeIcon },
+  { href: "/vendor", label: "Vendor app", icon: PhoneGlyph },
+  { href: "/pass/amina", label: "Recipient pass", icon: CodeGlyph },
+  { href: "/programme", label: "Public page", icon: OpenRecordGlyph },
 ];
 
 function initials(name: string) {
@@ -79,7 +68,7 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="px-3 pt-4 pb-2">
-        <Link href="/" className="flex items-baseline gap-2 rounded-md px-1 outline-none group-data-[collapsible=icon]:justify-center">
+        <Link href="/" translate="no" className="flex items-baseline gap-2 rounded-md px-1 outline-none focus-visible:ring-2 focus-visible:ring-[var(--forest)] group-data-[collapsible=icon]:justify-center">
           <span className="font-display text-[26px] leading-none text-[var(--ink)] group-data-[collapsible=icon]:hidden">ReliefVault</span>
           <span className="hidden font-display text-[22px] leading-none group-data-[collapsible=icon]:inline" aria-hidden>
             R
@@ -150,7 +139,7 @@ export function AppSidebar() {
                     <span className="truncate font-semibold">{PARTY_INFO[actor].name}</span>
                     <span className="truncate text-[12px] text-[var(--ink-soft)]">{roleLine(state, actor)}</span>
                   </span>
-                  <ChevronsUpDownIcon className="ml-auto size-4 text-[var(--ink-soft)]" />
+                  <SwapGlyph className="ml-auto size-4 text-[var(--ink-soft)]" />
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" align="start" className="w-72">
