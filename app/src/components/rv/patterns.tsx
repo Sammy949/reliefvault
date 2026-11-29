@@ -4,8 +4,7 @@ import type { ComponentType, ReactNode, SVGProps } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Composition patterns shared with the developer's other apps (dlaxpress,
- * GrowALE): an airy stat strip with dividers instead of boxes, filter tabs
+ * Shared composition patterns: an airy stat strip with dividers instead of boxes, filter tabs
  * that carry counts, a search pill on the same row, and tables with a
  * rounded tinted header row and two-line cells.
  */

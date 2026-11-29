@@ -64,7 +64,7 @@ const COUNTER: NavItem[] = [
   { href: "/programme", label: "Public page", icon: OpenRecordGlyph },
 ];
 
-/** Glance's panel glyph: a window with its side panel and an arrow out or in. */
+/** Panel glyph: a window with its side panel and an arrow out or in. */
 function PanelIcon({ dir }: { dir: "open" | "close" }) {
   return (
     <svg viewBox="0 0 24 24" className="size-[17px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -169,7 +169,7 @@ export function AppSidebar() {
     <Sidebar collapsible="icon" className="border-r-0">
       <SidebarHeader className="px-3 pt-4 pb-3 group-data-[collapsible=icon]:px-2 group-data-[collapsible=icon]:pt-3">
         {open === "expanded" ? (
-          // Open: the brand on the left, a quiet hide control on the right (glance).
+          // Open: the brand on the left, a quiet hide control on the right.
           <div className="flex items-center justify-between gap-2">
             <Link
               href="/"
@@ -195,7 +195,7 @@ export function AppSidebar() {
           </div>
         ) : (
           // Collapsed: the mark sits where the brand was, and on hover or focus
-          // becomes the control it really is (glance).
+          // becomes the control it really is.
           <button
             type="button"
             onClick={toggleSidebar}

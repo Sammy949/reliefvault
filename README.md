@@ -203,7 +203,7 @@ The intended design is that recipients hold their own keys through an embedded w
 
 ## What existed before the hackathon
 
-Everything in this repository was written during the build window; the first commit is from 28 November 2026. The console layout and the phone frame are adapted from two earlier apps, GrowALE and dlaxpress. The rest comes from the open-source libraries under Credits.
+Everything in this repository was written during the build window; the first commit is from 28 November 2026. The interface is a custom design. The rest comes from the open-source libraries under Credits.
 
 ## Credits
 

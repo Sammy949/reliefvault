@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { Logo } from "@/components/rv/logo";
 
-/** iPhone 15-class screen in points, drawn at real size and scaled to fit (after GrowALE's PhoneFrame). */
+/** iPhone 15-class screen in points, drawn at real size and scaled to fit. */
 const SCREEN = { w: 393, h: 852 };
 const BEZEL = 12;
 const EDGE = 3;

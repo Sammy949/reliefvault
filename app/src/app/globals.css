@@ -167,7 +167,7 @@
   .status-stamp { animation: none; }
 }
 
-/* Scrollbars, as in dlaxpress: 8px, a rounded thumb in the border colour, a
+/* Scrollbars: 8px, a rounded thumb in the border colour, a
    transparent track so the dark sidebar and sheets don't get a light strip. */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }

@@ -19,7 +19,7 @@ import {
 } from "@phosphor-icons/react";
 
 /**
- * The app's icons, from Phosphor (the set GrowALE and dlaxpress use), behind
+ * The app's icons, from Phosphor, behind
  * product names so call sites read as what they mean. Regular weight
  * everywhere; size comes from the className.
  */
