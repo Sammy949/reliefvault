@@ -21,7 +21,7 @@ export function VendorApp() {
   const [vendor, setVendor] = useState<VendorParty>("pharmacy");
   const [tab, setTab] = useState<Tab>("redeem");
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[440px] flex-col md:border-x md:border-[var(--rule)]">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[440px] flex-col md:[.phone-screen_&]:min-h-full">
       <Gate>
         {(s) => (
           <>
@@ -35,7 +35,7 @@ export function VendorApp() {
           </>
         )}
       </Gate>
-      <nav aria-label="Vendor sections" className="sticky bottom-0 mt-auto grid grid-cols-3 bg-[var(--sheet)] pb-[env(safe-area-inset-bottom)]">
+      <nav aria-label="Vendor sections" className="sticky bottom-0 mt-auto grid grid-cols-3 bg-[var(--sheet)] pb-[env(safe-area-inset-bottom)] md:[.phone-screen_&]:pb-[22px]">
         {(
           [
             ["redeem", "Redeem"],
@@ -292,11 +292,6 @@ function Redeem({ s, vendor }: { s: Live; vendor: VendorParty }) {
           )}
         </div>
       </div>
-      {r.ok && (
-        <p className="mt-3 text-[14px] text-[var(--ink-soft)]">
-          {formatAmount(toRaw(result.amount))} {TOKEN_SYMBOL} moved from the vault to {PARTY_INFO[vendor].name}. <TxLink sig={r.signature}>View transaction</TxLink>
-        </p>
-      )}
     </Screen>
   );
 }

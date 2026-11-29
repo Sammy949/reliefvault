@@ -15,17 +15,20 @@ export function Gate({ children }: { children: (s: Live) => ReactNode }) {
   const { state, error, loading } = useChain();
   if (loading) {
     return (
-      <div role="status" aria-live="polite" className="space-y-4 py-6">
-        <p className="text-[14px] text-[var(--ink-soft)]">Reading the programme from devnet…</p>
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-16 w-full" />
-        <Skeleton className="h-16 w-2/3" />
+      // Shaped like the screen that's coming: title, a big card, two rows.
+      <div role="status" aria-busy="true" aria-label="Loading" className="space-y-3 px-4 py-6">
+        <Skeleton className="h-3 w-28 rounded-full bg-[var(--paper-deep)]" />
+        <Skeleton className="h-6 w-44 rounded-full bg-[var(--paper-deep)]" />
+        <Skeleton className="mt-5 h-40 w-full rounded-xl bg-[var(--sheet)]" />
+        <Skeleton className="h-14 w-full rounded-xl bg-[var(--sheet)]" />
+        <Skeleton className="h-14 w-full rounded-xl bg-[var(--sheet)]" />
+        <span className="sr-only">Loading the programme…</span>
       </div>
     );
   }
   if (!state) {
     return (
-      <div role="alert" className="rounded-md bg-[var(--brick-tint)] px-4 py-4 text-[14px]">
+      <div role="alert" className="m-4 rounded-xl bg-[var(--brick-tint)] px-4 py-4 text-[14px]">
         <p className="font-medium text-[var(--brick)]">Couldn&apos;t read the programme.</p>
         <p className="mt-1 text-[var(--ink-soft)]">{error}</p>
         <p className="mt-1 text-[var(--ink-soft)]">It will keep retrying every few seconds.</p>

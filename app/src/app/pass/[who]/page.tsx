@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { PassView } from "@/components/mobile/pass-view";
+import { PhoneStage } from "@/components/mobile/phone-frame";
 import { RECIPIENTS } from "@/lib/parties";
 
 export function generateStaticParams() {
@@ -8,7 +9,20 @@ export function generateStaticParams() {
 
 async function Resolved({ params }: { params: Promise<{ who: string }> }) {
   const { who } = await params;
-  return <PassView who={who} />;
+  return (
+    <PhoneStage
+      title="Recipient pass"
+      lede="What a recipient carries: their voucher balance, a claim button for the open cycle, and a code the vendor scans."
+      tips={[
+        "Claim the open cycle, then try again: the second claim is rejected on-chain.",
+        "Print card makes a wallet-sized card for people without a smartphone.",
+        "Real deployments need key custody and recovery; this demo holds keys on the server.",
+      ]}
+      label="Recipient pass, running live"
+    >
+      <PassView who={who} />
+    </PhoneStage>
+  );
 }
 
 export default function PassPage(props: { params: Promise<{ who: string }> }) {
