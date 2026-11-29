@@ -77,7 +77,8 @@ export function recipientView(s: Live, who: RecipientParty) {
   const isOpen = (c: Live["cycles"][number]) => c.status === "Approved" && s.now >= c.opensTs && s.now < c.closesTs + grace;
   const openCycles = s.cycles.filter(isOpen);
   const claimable = rec && rec.active ? (openCycles.find((c) => c.index > rec.lastClaimedCycle) ?? null) : null;
-  const retryCycle = rec && !claimable ? (openCycles.find((c) => c.index <= rec.lastClaimedCycle) ?? null) : null;
+  // The latest open cycle already claimed: what a second claim would target.
+  const retryCycle = rec && !claimable ? (openCycles.filter((c) => c.index <= rec.lastClaimedCycle).sort((x, y) => y.index - x.index)[0] ?? null) : null;
   return { rec, balance, cycle, expiry, lapsed, roundsLeft, claimable, retryCycle, wallet: walletOf(s, who) };
 }
 

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { PassView } from "@/components/mobile/pass-view";
+import { PassCaption, PassView } from "@/components/mobile/pass-view";
 import { PhoneStage } from "@/components/mobile/phone-frame";
 import { RECIPIENTS } from "@/lib/parties";
 
@@ -15,10 +15,11 @@ async function Resolved({ params }: { params: Promise<{ who: string }> }) {
       lede="What a recipient carries: their voucher balance, a claim button for the open cycle, and a code the vendor scans."
       tips={[
         "Claim the open cycle, then try again: the second claim is rejected on-chain.",
-        "Print card makes a wallet-sized card for people without a smartphone.",
+        "Tap the code to show it full screen. Activity has a printable wallet card for people without a smartphone.",
         "Real deployments need key custody and recovery; this demo holds keys on the server.",
       ]}
       label="Recipient pass, running live"
+      extra={<PassCaption who={who} />}
     >
       <PassView who={who} />
     </PhoneStage>

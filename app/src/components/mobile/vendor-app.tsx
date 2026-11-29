@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Backspace, CaretLeft, CaretUpDown, Check, HandCoins, QrCode, Receipt, Scan as ScanIcon, X } from "@phosphor-icons/react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowUpRight, Backspace, CaretLeft, HandCoins, QrCode, Receipt, Scan as ScanIcon, X } from "@phosphor-icons/react";
 import { useChain, type ActResult } from "@/lib/client/chain";
 import { partyName } from "@/lib/explain";
 import { explorerTx, formatAmount, toRaw, TOKEN_SYMBOL } from "@/lib/config";
@@ -11,19 +11,13 @@ import { clock, dateTime } from "@/lib/time";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { PhoneStage } from "./phone-frame";
+import { BottomSheet, Dot, groupByDay, isSameDay, Pill, SheetOption, Stamp, SwitchButton, TabBar, type Tone } from "./kit";
 import { Gate, fmtDate, recipientView, walletOf, type Live } from "./shared";
 
 type Tab = "redeem" | "payouts" | "cash";
 type Step = "scan" | "recipient" | "amount" | "confirm" | "receipt";
-type Tone = "ok" | "neutral" | "bad" | "done";
 
 const BIG = "h-14 w-full rounded-xl text-[16px] font-medium";
-const DOT: Record<Tone, string> = {
-  ok: "bg-[var(--forest)]",
-  neutral: "bg-[var(--ink-soft)]/55",
-  bad: "bg-[var(--brick)]",
-  done: "bg-[var(--ink-faint)]/45",
-};
 
 /* ---------- stage: the desktop caption and the phone share one counter ---------- */
 
@@ -48,10 +42,6 @@ function vendorStatus(s: Pick<Live, "vendors"> | null, v: VendorParty): { word: 
   if (rec.status === "Approved") return { word: "Approved vendor", tone: "ok", short: "Approved" };
   if (rec.status === "Proposed") return { word: "Awaiting approval", tone: "neutral", short: "Awaiting" };
   return { word: "Revoked", tone: "bad", short: "Revoked" };
-}
-
-function Dot({ tone, className }: { tone: Tone; className?: string }) {
-  return <span aria-hidden="true" className={cn("size-1.5 flex-none rounded-full", DOT[tone], className)} />;
 }
 
 function CaptionSwitch({ vendor, onVendor }: { vendor: VendorParty; onVendor: (v: VendorParty) => void }) {
@@ -112,32 +102,16 @@ export function VendorApp({ vendor, onVendor }: { vendor: VendorParty; onVendor:
           </>
         )}
       </Gate>
-      <nav
-        aria-label="Vendor sections"
-        className="sticky bottom-0 mt-auto grid grid-cols-3 border-t border-[var(--rule)] bg-[var(--sheet)] pb-[env(safe-area-inset-bottom)] md:[.phone-screen_&]:pb-[22px]"
-      >
-        {(
-          [
-            ["redeem", "Redeem", QrCode],
-            ["payouts", "Payouts", Receipt],
-            ["cash", "Cash out", HandCoins],
-          ] as const
-        ).map(([k, label, Icon]) => {
-          const on = tab === k;
-          return (
-            <button
-              key={k}
-              type="button"
-              onClick={() => setTab(k)}
-              aria-current={on ? "page" : undefined}
-              className={cn("flex h-[58px] flex-col items-center justify-center gap-1 text-[12px] font-medium", on ? "text-[var(--ink)]" : "text-[var(--ink-soft)]")}
-            >
-              <Icon className={cn("size-6", on && "text-[var(--forest)]")} weight={on ? "fill" : "regular"} aria-hidden="true" />
-              {label}
-            </button>
-          );
-        })}
-      </nav>
+      <TabBar
+        label="Vendor sections"
+        tabs={[
+          ["redeem", "Redeem", QrCode],
+          ["payouts", "Payouts", Receipt],
+          ["cash", "Cash out", HandCoins],
+        ]}
+        active={tab}
+        onChange={setTab}
+      />
     </div>
   );
 }
@@ -146,10 +120,10 @@ function Header({ s, vendor, onVendor, compact }: { s: Live; vendor: VendorParty
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const st = vendorStatus(s, vendor);
-  const close = () => {
+  const close = useCallback(() => {
     setOpen(false);
     trigger.current?.focus();
-  };
+  }, []);
   return (
     <header className={cn("flex items-center justify-between gap-3 px-4", compact ? "pt-2 pb-1" : "pt-4 pb-1")}>
       <div className="min-w-0">
@@ -161,83 +135,28 @@ function Header({ s, vendor, onVendor, compact }: { s: Live; vendor: VendorParty
           </p>
         )}
       </div>
-      <button
-        ref={trigger}
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        className="inline-flex h-10 flex-none items-center gap-1.5 rounded-full bg-[var(--sheet)] pr-3 pl-3.5 text-[13px] font-medium transition-colors hover:bg-white"
-      >
-        Switch
-        <CaretUpDown className="size-4 text-[var(--ink-soft)]" aria-hidden="true" />
-      </button>
-      {open && <SwitchSheet s={s} vendor={vendor} onPick={(v) => {
-            onVendor(v);
-            close();
-          }} onClose={close} />}
-    </header>
-  );
-}
-
-/**
- * Bottom sheet. `fixed` lands on the viewport on phones; on desktop the phone
- * frame's transform makes the device its containing block, so the inset and
- * radius below fit it to the screen inside the bezel.
- */
-function SwitchSheet({ s, vendor, onPick, onClose }: { s: Live; vendor: VendorParty; onPick: (v: VendorParty) => void; onClose: () => void }) {
-  const first = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    first.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  return (
-    <div className="fixed inset-0 z-40 flex flex-col justify-end overflow-hidden overscroll-contain md:[.phone-screen_&]:inset-[15px] md:[.phone-screen_&]:rounded-[55px]">
-      <button type="button" tabIndex={-1} aria-label="Close" className="absolute inset-0 bg-[var(--ink)]/30" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-labelledby="switch-title" className="relative rounded-t-[28px] bg-[var(--sheet)] px-5 pt-3 pb-[max(48px,env(safe-area-inset-bottom))] md:[.phone-screen_&]:pb-[60px]">
-        <span aria-hidden="true" className="mx-auto mb-5 block h-1 w-9 rounded-full bg-[var(--ink)]/20" />
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 id="switch-title" className="text-[18px] leading-tight font-semibold tracking-[-0.01em]">
-              Switch counter
-            </h2>
-            <p className="mt-1.5 text-[13px] text-[var(--ink-soft)]">Demo control. A real counter is one shop.</p>
-          </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="flex size-10 items-center justify-center rounded-full text-[var(--ink-soft)] hover:bg-[var(--paper)]">
-            <X className="size-5" aria-hidden="true" />
-          </button>
-        </div>
-        <div role="radiogroup" aria-label="Counter" className="mt-6 space-y-3">
+      <SwitchButton ref={trigger} open={open} onClick={() => setOpen(true)} />
+      {open && (
+        <BottomSheet title="Switch counter" note="Demo control. A real counter is one shop." label="Counter" onClose={close}>
           {VENDORS.map((v) => {
-            const on = v === vendor;
-            const st = vendorStatus(s, v);
+            const vs = vendorStatus(s, v);
             return (
-              <button
+              <SheetOption
                 key={v}
-                ref={on ? first : undefined}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => onPick(v)}
-                className={cn("flex min-h-[72px] w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left", on ? "bg-[var(--paper-deep)]" : "bg-[var(--paper)] hover:bg-[var(--paper-deep)]")}
-              >
-                <span className="min-w-0">
-                  <span className="block font-medium">{PARTY_INFO[v].name}</span>
-                  <span className="mt-1 flex items-center gap-1.5 text-[13px] text-[var(--ink-soft)]">
-                    <Dot tone={st.tone} />
-                    {st.word}
-                    {st.tone === "bad" && " · payments are rejected on-chain"}
-                  </span>
-                </span>
-                {on && <Check className="size-5 flex-none text-[var(--forest)]" weight="bold" aria-hidden="true" />}
-              </button>
+                on={v === vendor}
+                title={PARTY_INFO[v].name}
+                line={vs.tone === "bad" ? `${vs.word} · payments are rejected on-chain` : vs.word}
+                tone={vs.tone}
+                onClick={() => {
+                  onVendor(v);
+                  close();
+                }}
+              />
             );
           })}
-        </div>
-      </div>
-    </div>
+        </BottomSheet>
+      )}
+    </header>
   );
 }
 
@@ -249,15 +168,6 @@ function passStatus(s: Live, who: RecipientParty): { word: string; tone: Tone; l
   if (v.balance === 0n) return { word: "No voucher", tone: "neutral", line: "Claim a cycle on the pass first" };
   if (v.lapsed) return { word: "Expired", tone: "bad", line: `Cycle ${v.cycle?.index ?? ""} voucher lapsed ${fmtDate(v.expiry)}` };
   return { word: "Ready", tone: "ok", line: `${formatAmount(v.balance)} ${TOKEN_SYMBOL} on the voucher` };
-}
-
-function Pill({ tone, children }: { tone: Tone; children: React.ReactNode }) {
-  return (
-    <span className="inline-flex h-6 flex-none items-center gap-1.5 rounded-full bg-[var(--paper)] pr-2.5 pl-2 text-[12px] font-medium whitespace-nowrap">
-      <Dot tone={tone} />
-      {children}
-    </span>
-  );
 }
 
 /* ---------- redeem flow ---------- */
@@ -433,13 +343,7 @@ function Redeem({ s, vendor, onInner }: { s: Live; vendor: VendorParty; onInner:
     >
       <div role="status" className={cn("relative rounded-xl p-5", r.ok ? "bg-[var(--sheet)]" : "bg-[var(--brick-tint)]/60")}>
         {r.ok && (
-          <span
-            aria-hidden="true"
-            className="status-stamp absolute top-5 right-5 inline-flex -rotate-[8deg] items-center gap-1.5 rounded-lg border-2 border-[var(--forest)] px-2.5 py-1 text-[15px] font-semibold text-[var(--forest)]"
-          >
-            <Check className="size-4" weight="bold" aria-hidden="true" />
-            Paid
-          </span>
+          <Stamp className="absolute top-5 right-5 text-[15px]">Paid</Stamp>
         )}
         <h2 className={cn("text-[14px] font-medium", r.ok ? "text-[var(--forest)]" : "text-[var(--brick)]")}>{r.ok ? "Payment settled" : "Not paid"}</h2>
         <p className="mt-2 text-[44px] leading-none font-semibold tracking-[-0.03em] tabular-nums">
@@ -709,26 +613,14 @@ function Scan({ s, onPick }: { s: Live; onPick: (w: RecipientParty) => void }) {
 
 /* ---------- payouts ---------- */
 
-function dayKey(t: number) {
-  const d = new Date(t * 1000);
-  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-}
-
 function Payouts({ s, vendor }: { s: Live; vendor: VendorParty }) {
   const rec = s.vendors.find((v) => v.party === vendor);
   const wallet = s.parties[vendor].address;
   const rows = s.ledger.flatMap((e) => (e.kind === "redeemed" && e.vendor === wallet ? [e] : []));
-  const today = dayKey(s.now);
-  const todays = rows.filter((e) => e.time !== null && dayKey(e.time) === today);
+  const todays = rows.filter((e) => e.time !== null && isSameDay(e.time, s.now));
   const todayTotal = todays.reduce((n, e) => n + BigInt(e.amount), 0n);
 
-  const groups: { label: string; items: typeof rows }[] = [];
-  for (const e of rows) {
-    const label = e.time === null ? "Undated" : dayKey(e.time) === today ? "Today" : new Date(e.time * 1000).toLocaleDateString([], { month: "short", day: "numeric" });
-    const g = groups.at(-1);
-    if (g && g.label === label) g.items.push(e);
-    else groups.push({ label, items: [e] });
-  }
+  const groups = groupByDay(rows, s.now);
 
   return (
     <section>
