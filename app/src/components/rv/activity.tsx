@@ -99,25 +99,34 @@ export function ActivityTable({ rows, compact = false }: { rows: Activity[]; com
             <td className="w-full max-w-0">
               <div className="flex items-center gap-3">
                 <Mark icon={a.icon} />
-                <div className="min-w-0">
-                  <p className="truncate text-[14px] font-medium text-[var(--ink)]">{a.title}</p>
-                  <p className={cn("mt-0.5 truncate text-[12px]", a.status === "Rejected" ? "text-[var(--brick)]" : "text-[var(--ink-soft)]")}>
-                    {a.sub}
-                    {compact && <span className="text-[var(--ink-soft)]"> · {clock(a.time)}</span>}
-                  </p>
+                <div className="min-w-0 flex-1">
+                  {/* Phones: amount and proof ride on the title and reason lines; wide screens get their own columns. */}
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="min-w-0 text-[14px] leading-snug font-medium text-[var(--ink)] md:truncate">{a.title}</p>
+                    {a.amount && <Amount raw={a.amount} className="flex-none text-[14px] font-medium md:hidden" />}
+                  </div>
+                  <div className="mt-0.5 flex items-baseline justify-between gap-3">
+                    <p className={cn("min-w-0 text-[12px] leading-snug md:truncate", a.status === "Rejected" ? "text-[var(--brick)]" : "text-[var(--ink-soft)]")}>
+                      {a.sub}
+                      {compact && <span className="text-[var(--ink-soft)]"> · {clock(a.time)}</span>}
+                    </p>
+                    <TxLink sig={a.sig} className={cn("flex-none text-[12px] md:hidden", a.status === "Rejected" && "text-[var(--brick)]")}>
+                      Tx
+                    </TxLink>
+                  </div>
                 </div>
               </div>
             </td>
             {!compact && (
               <>
-                <td className="hidden md:table-cell">
+                <td className="hidden whitespace-nowrap md:table-cell">
                   <Status word={a.status} />
                 </td>
-                <td className="hidden tabular-nums text-[var(--ink-soft)] md:table-cell">{dateTime(a.time)}</td>
+                <td className="hidden tabular-nums whitespace-nowrap text-[var(--ink-soft)] md:table-cell">{dateTime(a.time)}</td>
               </>
             )}
-            <td className="text-right whitespace-nowrap">{a.amount ? <Amount raw={a.amount} className="text-[14px] font-medium" /> : <span className="text-[var(--ink-soft)]">–</span>}</td>
-            <td className="w-0 text-right">
+            <td className="hidden text-right whitespace-nowrap md:table-cell">{a.amount ? <Amount raw={a.amount} className="text-[14px] font-medium" /> : <span className="text-[var(--ink-soft)]">–</span>}</td>
+            <td className="hidden w-0 text-right whitespace-nowrap md:table-cell">
               <TxLink sig={a.sig} className={a.status === "Rejected" ? "text-[var(--brick)]" : ""}>
                 Tx
               </TxLink>

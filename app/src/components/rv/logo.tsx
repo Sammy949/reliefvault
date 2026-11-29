@@ -22,7 +22,7 @@ export function Logo({ className, tone = "dark" }: { className?: string; tone?: 
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)} translate="no">
       <LogoMark />
-      <span className={cn("text-[16px] font-semibold tracking-[-0.02em]", tone === "light" ? "text-[#f3f6f0]" : "text-[var(--ink)]")}>ReliefVault</span>
+      <span className={cn("text-[16px] font-semibold", tone === "light" ? "text-[#f3f6f0]" : "text-[var(--ink)]")}>ReliefVault</span>
     </span>
   );
 }

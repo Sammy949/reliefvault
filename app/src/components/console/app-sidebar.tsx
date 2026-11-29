@@ -167,7 +167,7 @@ export function AppSidebar() {
           >
             <LogoMark />
             <span className="min-w-0 group-data-[collapsible=icon]:hidden">
-              <span className="block text-[15px] leading-tight font-semibold tracking-[-0.02em] text-[#f3f6f0]">ReliefVault</span>
+              <span className="block text-[16px] leading-tight font-semibold text-[#f3f6f0]">ReliefVault</span>
               <span className="block text-[12px] leading-tight text-[var(--sidebar-foreground)]/60">Voucher aid on Solana</span>
             </span>
           </Link>

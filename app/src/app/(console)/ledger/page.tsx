@@ -44,9 +44,9 @@ function Ledger({ s }: { s: S }) {
 
       <StatStrip>
         <Stat icon={VaultGlyph} label="Paid to vendors" value={formatAmount(s.program.totals.redeemed)} hint="dUSDC, vault to vendor" live={counts.redeemed > 0} />
-        <Stat icon={StubGlyph} label="Redemptions" value={counts.redeemed} onClick={counts.redeemed ? () => setFilter("redeemed") : undefined} />
-        <Stat icon={StampGlyph} label="Rejected" value={counts.rejected} onClick={counts.rejected ? () => setFilter("rejected") : undefined} />
-        <Stat icon={CounterGlyph} label="Vendors reconciled" value={`${summary.filter((v) => v.match || v.counterCount === 0).length} / ${summary.length}`} hint="events vs counters" />
+        <Stat icon={StubGlyph} label="Issued to recipients" value={formatAmount(s.program.totals.claimed)} hint="dUSDC in vouchers" />
+        <Stat icon={StampGlyph} label="Still reserved" value={formatAmount(s.program.totals.outstandingVouchers)} hint="issued, not yet spent" />
+        <Stat icon={CounterGlyph} label="Vendors reconciled" value={`${summary.filter((v) => v.match || v.counterCount === 0).length} / ${summary.length}`} hint="events match counters" />
       </StatStrip>
 
       <div className="grid items-start gap-10 xl:grid-cols-[minmax(0,1fr)_300px]">
