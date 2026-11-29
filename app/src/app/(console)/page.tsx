@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { WithProgramme } from "@/components/console/shell";
+import { VaultSlip } from "@/components/console/vault-slip";
 import { SignedAction } from "@/components/console/signed-action";
 import { Amount, Empty, Figure, PageHeader, Section, Status } from "@/components/rv/primitives";
 import { Stub, dateTime } from "@/components/rv/stub";
@@ -29,7 +30,6 @@ export default function OverviewPage() {
 
 function Overview({ s }: { s: S }) {
   const p = s.program;
-  const free = BigInt(p.vaultBalance) - BigInt(p.totals.outstandingVouchers);
   const live = liveCycle(s.cycles, p, s.now);
   const recent = s.ledger.filter((e) => e.kind === "redeemed" || e.kind === "rejected").slice(0, 4);
   const approvedVendors = s.vendors.filter((v) => v.status === "Approved").length;
@@ -46,67 +46,15 @@ function Overview({ s }: { s: S }) {
         }
       />
 
-      <div className="grid gap-x-16 gap-y-10 border-b border-[var(--rule)] pb-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <div>
-          <p className="text-[14px] text-[var(--ink-soft)]">In the vault</p>
-          <p className="mt-1 font-display text-[52px] leading-none text-[var(--ink)] tabular-nums sm:text-[64px]">
-            <Amount raw={p.vaultBalance} unitClassName="ml-2 font-sans text-[17px] tracking-normal" />
-          </p>
-          <p className="mt-3 max-w-[48ch] text-[14px] text-[var(--ink-soft)]">
-            <Amount raw={p.totals.outstandingVouchers} className="font-medium text-[var(--ink)]" /> is reserved for vouchers already issued.{" "}
-            <Amount raw={free > 0n ? free : 0n} className="font-medium text-[var(--ink)]" /> is free for the next cycle.
-          </p>
-        </div>
-        <dl className="grid grid-cols-2 gap-x-10 gap-y-7 self-end sm:grid-cols-3">
-          <Figure label="Funded by donors">
-            <Amount raw={p.totals.funded} />
-          </Figure>
-          <Figure label="Issued to recipients">
-            <Amount raw={p.totals.claimed} />
-          </Figure>
-          <Figure label="Paid to vendors">
-            <Amount raw={p.totals.redeemed} />
-          </Figure>
-          <Figure label="Refunded">
-            <Amount raw={p.totals.refunded} />
-          </Figure>
-          <Figure label="Active recipients">
-            <span className="tabular-nums">{p.activeRecipients}</span>
-          </Figure>
-          <Figure label="Approved vendors">
-            <span className="tabular-nums">{approvedVendors}</span>
-          </Figure>
-        </dl>
-      </div>
+      <VaultSlip p={p} />
+      <p className="mt-4 text-[13.5px] text-[var(--ink-soft)]">
+        <span className="tabular-nums font-medium text-[var(--ink)]">{p.activeRecipients}</span> active recipients ·{" "}
+        <span className="tabular-nums font-medium text-[var(--ink)]">{approvedVendors}</span> approved vendor{approvedVendors === 1 ? "" : "s"} ·{" "}
+        <Amount raw={p.totals.claimed} className="font-medium text-[var(--ink)]" /> issued to recipients so far
+      </p>
 
-      <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <div className="grid gap-12">
+      <div className="mt-12 grid items-start gap-12 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
           <WaitingOnYou s={s} />
-          <Section title="Issued and paid, by cycle" aside={<Link href="/cycles" className="hover:text-[var(--ink)]">All cycles</Link>}>
-            {s.cycles.length === 0 ? (
-              <Empty title="No cycles yet">A programme manager plans a cycle; Finance approves it before anyone can claim.</Empty>
-            ) : s.cycles.every((c) => c.totalIssued === "0") ? (
-              <Empty title="Nothing issued yet">The chart fills in as recipients claim and spend. Cycle {s.cycles[s.cycles.length - 1].index} is {s.cycles[s.cycles.length - 1].status.toLowerCase()}.</Empty>
-            ) : (
-              <ChartContainer config={chartConfig} className="aspect-auto h-56 w-full">
-                <BarChart
-                  data={s.cycles.map((c) => ({ cycle: `Cycle ${c.index}`, issued: toNum(c.totalIssued), redeemed: toNum(c.totalRedeemed) }))}
-                  margin={{ left: 0, right: 8, top: 8 }}
-                  barGap={3}
-                >
-                  <CartesianGrid vertical={false} stroke="var(--rule)" />
-                  <XAxis dataKey="cycle" tickLine={false} axisLine={false} tickMargin={8} />
-                  <YAxis tickLine={false} axisLine={false} width={44} tickFormatter={(v: number) => v.toLocaleString()} />
-                  <ChartTooltip cursor={{ fill: "var(--paper-deep)" }} content={<ChartTooltipContent />} />
-                  <Bar isAnimationActive={false} dataKey="issued" fill="var(--color-issued)" radius={[3, 3, 0, 0]} maxBarSize={36} />
-                  <Bar isAnimationActive={false} dataKey="redeemed" fill="var(--color-redeemed)" radius={[3, 3, 0, 0]} maxBarSize={36} />
-                </BarChart>
-              </ChartContainer>
-            )}
-          </Section>
-        </div>
-
-        <div className="grid content-start gap-12">
           <Section title="Current cycle">
             {live ? (
               <div className="rounded-md bg-[var(--sheet)] p-5">
@@ -136,7 +84,9 @@ function Overview({ s }: { s: S }) {
               </Empty>
             )}
           </Section>
+      </div>
 
+      <div className="mt-12 grid items-start gap-12 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
           <Section title="Latest at the counter" aside={<Link href="/ledger" className="hover:text-[var(--ink)]">Full ledger</Link>}>
             {recent.length === 0 ? (
               BigInt(p.totals.redeemed) > 0n ? (
@@ -154,7 +104,28 @@ function Overview({ s }: { s: S }) {
               </div>
             )}
           </Section>
-        </div>
+          <Section title="Issued and paid, by cycle" aside={<Link href="/cycles" className="hover:text-[var(--ink)]">All cycles</Link>}>
+            {s.cycles.length === 0 ? (
+              <Empty title="No cycles yet">A programme manager plans a cycle; Finance approves it before anyone can claim.</Empty>
+            ) : s.cycles.every((c) => c.totalIssued === "0") ? (
+              <Empty title="Nothing issued yet">The chart fills in as recipients claim and spend. Cycle {s.cycles[s.cycles.length - 1].index} is {s.cycles[s.cycles.length - 1].status.toLowerCase()}.</Empty>
+            ) : (
+              <ChartContainer config={chartConfig} className="aspect-auto h-56 w-full">
+                <BarChart
+                  data={s.cycles.map((c) => ({ cycle: `Cycle ${c.index}`, issued: toNum(c.totalIssued), redeemed: toNum(c.totalRedeemed) }))}
+                  margin={{ left: 0, right: 8, top: 8 }}
+                  barGap={3}
+                >
+                  <CartesianGrid vertical={false} stroke="var(--rule)" />
+                  <XAxis dataKey="cycle" tickLine={false} axisLine={false} tickMargin={8} />
+                  <YAxis tickLine={false} axisLine={false} width={44} tickFormatter={(v: number) => v.toLocaleString()} />
+                  <ChartTooltip cursor={{ fill: "var(--paper-deep)" }} content={<ChartTooltipContent />} />
+                  <Bar isAnimationActive={false} dataKey="issued" fill="var(--color-issued)" radius={[3, 3, 0, 0]} maxBarSize={36} />
+                  <Bar isAnimationActive={false} dataKey="redeemed" fill="var(--color-redeemed)" radius={[3, 3, 0, 0]} maxBarSize={36} />
+                </BarChart>
+              </ChartContainer>
+            )}
+          </Section>
       </div>
     </div>
   );
