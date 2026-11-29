@@ -49,26 +49,33 @@ export function Amount({ raw, className, unit = true, unitClassName }: { raw: st
 
 export type StatusWord = "Planned" | "Approved" | "Closed" | "Proposed" | "Revoked" | "Redeemed" | "Rejected" | "Accepted" | "Active" | "Inactive" | "Open" | "In grace";
 
-const STATUS_STYLE: Record<StatusWord, { glyph: ReactNode; tone: string }> = {
-  Planned: { glyph: <circle cx="5" cy="5" r="3.4" fill="none" stroke="currentColor" strokeWidth="1.4" />, tone: "text-[var(--ink-soft)]" },
-  Proposed: { glyph: <circle cx="5" cy="5" r="3.4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeDasharray="2 1.6" />, tone: "text-[var(--ink-soft)]" },
-  Approved: { glyph: <circle cx="5" cy="5" r="3.6" fill="currentColor" />, tone: "text-[var(--forest)]" },
-  Active: { glyph: <circle cx="5" cy="5" r="3.6" fill="currentColor" />, tone: "text-[var(--forest)]" },
-  Open: { glyph: <circle cx="5" cy="5" r="3.6" fill="currentColor" />, tone: "text-[var(--forest)]" },
-  "In grace": { glyph: <path d="M5 1.4a3.6 3.6 0 1 0 0 7.2Z" fill="currentColor" />, tone: "text-[var(--ochre)]" },
-  Accepted: { glyph: <path d="M2 5.2 4.1 7.3 8 2.9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />, tone: "text-[var(--ink-soft)]" },
-  Redeemed: { glyph: <path d="M2 5.2 4.1 7.3 8 2.9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />, tone: "text-[var(--forest)]" },
-  Closed: { glyph: <rect x="1.8" y="1.8" width="6.4" height="6.4" rx="1" fill="currentColor" />, tone: "text-[var(--ink-faint)]" },
-  Inactive: { glyph: <rect x="1.8" y="1.8" width="6.4" height="6.4" rx="1" fill="currentColor" />, tone: "text-[var(--ink-faint)]" },
-  Revoked: { glyph: <path d="M2.4 2.4 7.6 7.6M7.6 2.4 2.4 7.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />, tone: "text-[var(--brick)]" },
-  Rejected: { glyph: <path d="M2.4 2.4 7.6 7.6M7.6 2.4 2.4 7.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />, tone: "text-[var(--brick)]" },
+type Tone = "neutral" | "ok" | "warn" | "bad" | "done";
+const STATUS_TONE: Record<StatusWord, Tone> = {
+  Planned: "neutral",
+  Proposed: "neutral",
+  Approved: "ok",
+  Active: "ok",
+  Open: "ok",
+  Redeemed: "ok",
+  Accepted: "ok",
+  "In grace": "warn",
+  Closed: "done",
+  Inactive: "done",
+  Revoked: "bad",
+  Rejected: "bad",
+};
+const DOT: Record<Tone, string> = {
+  neutral: "bg-[var(--ink-soft)]/55",
+  ok: "bg-[var(--forest)]",
+  warn: "bg-[var(--ochre)]",
+  bad: "bg-[var(--brick)]",
+  done: "bg-[var(--ink-faint)]/45",
 };
 
-/** Status as glyph + word in its tone. Never a filled pill. */
+/** Status as a neutral pill; only the dot carries colour, so a column of them reads calmly. */
 export function Status({ word, className }: { word: StatusWord; className?: string }) {
-  const s = STATUS_STYLE[word];
-  // Stamp the glyph once when the status changes in front of you (Planned →
-  // Approved), never on first paint.
+  const tone = STATUS_TONE[word];
+  // Stamp the dot once when the status changes in front of you, never on first paint.
   const prev = useRef(word);
   const [stamp, setStamp] = useState(0);
   useEffect(() => {
@@ -78,10 +85,14 @@ export function Status({ word, className }: { word: StatusWord; className?: stri
     return () => cancelAnimationFrame(id);
   }, [word]);
   return (
-    <span className={cn("inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap", s.tone, className)}>
-      <svg key={stamp} viewBox="0 0 10 10" className={cn("size-2.5 flex-none", stamp > 0 && "status-stamp")} aria-hidden="true">
-        {s.glyph}
-      </svg>
+    <span
+      className={cn(
+        "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full bg-[var(--sheet)] pr-2.5 pl-2 text-[12px] font-medium whitespace-nowrap text-[var(--ink)]",
+        (tone === "neutral" || tone === "done") && "text-[var(--ink-soft)]",
+        className,
+      )}
+    >
+      <span key={stamp} aria-hidden="true" className={cn("size-1.5 rounded-full", DOT[tone], stamp > 0 && "status-stamp")} />
       {word}
     </span>
   );

@@ -145,3 +145,23 @@ export function SwapGlyph(p: SVGProps<SVGSVGElement>) {
     </G>
   );
 }
+
+/** Approvals waiting on you. */
+export function BellGlyph(p: SVGProps<SVGSVGElement>) {
+  return (
+    <G {...p}>
+      <path d="M4.2 10.8V7.4a3.8 3.8 0 0 1 7.6 0v3.4l1.2 1.5H3z" />
+      <path d="M6.6 13.6a1.5 1.5 0 0 0 2.8 0" />
+    </G>
+  );
+}
+
+/** Search or jump. */
+export function SearchGlyph(p: SVGProps<SVGSVGElement>) {
+  return (
+    <G {...p}>
+      <circle cx="7" cy="7" r="4.25" />
+      <path d="m10.2 10.2 3.3 3.3" />
+    </G>
+  );
+}

@@ -49,14 +49,15 @@
   --chart-3: #a3b8a0;
   --chart-4: var(--brick);
   --chart-5: var(--ink-soft);
-  --sidebar: #dde5d8;
-  --sidebar-foreground: var(--ink);
-  --sidebar-primary: var(--ink);
-  --sidebar-primary-foreground: var(--sheet);
-  --sidebar-accent: #cfd9c9;
-  --sidebar-accent-foreground: var(--ink);
-  --sidebar-border: #c9d3c3;
-  --sidebar-ring: var(--forest);
+  /* The sidebar is the ink itself: a dark green-black panel beside the paper. */
+  --sidebar: #15201a;
+  --sidebar-foreground: #c9d4c4;
+  --sidebar-primary: #f3f6f0;
+  --sidebar-primary-foreground: #15201a;
+  --sidebar-accent: #24322a;
+  --sidebar-accent-foreground: #f3f6f0;
+  --sidebar-border: #26332b;
+  --sidebar-ring: #8fae95;
 }
 
 @theme inline {
