@@ -74,7 +74,22 @@ export function PhoneFrame({ children, label }: { children: ReactNode; label: st
  * Desktop: a short caption beside the live phone. Phones: just the app,
  * full screen, because a phone drawn inside a phone helps nobody.
  */
-export function PhoneStage({ title, lede, tips, label, children }: { title: string; lede: string; tips: string[]; label: string; children: ReactNode }) {
+export function PhoneStage({
+  title,
+  lede,
+  tips,
+  label,
+  extra,
+  children,
+}: {
+  title: string;
+  lede: string;
+  tips: string[];
+  label: string;
+  /** Desktop-only demo controls under the tips (e.g. the counter switch). */
+  extra?: ReactNode;
+  children: ReactNode;
+}) {
   // One tree at every size: on phones the stage and the device dissolve (CSS
   // display: contents), so the app runs full screen with no flash or remount.
   return (
@@ -94,6 +109,7 @@ export function PhoneStage({ title, lede, tips, label, children }: { title: stri
               </li>
             ))}
           </ul>
+          {extra}
           <Link href="/" className="mt-8 inline-flex h-9 items-center rounded-xl bg-[var(--sheet)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:bg-white">
             Back to the console
           </Link>
