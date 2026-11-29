@@ -137,7 +137,7 @@ export function ActingNote({ need, verb }: { need: string; verb: string }) {
         <span>You can {verb} here.</span>
       ) : (
         <span className="text-[var(--brick)]">
-          Only a {need.toLowerCase()} can {verb}. The buttons still send, so you can watch the program refuse.
+          Only {need === "Finance" ? "someone in Finance" : `a ${need.toLowerCase()}`} can {verb}. The buttons still send, so you can watch the program refuse.
         </span>
       )}
     </p>

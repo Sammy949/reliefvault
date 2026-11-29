@@ -5,7 +5,6 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import { Skeleton } from "@/components/ui/skeleton";
 import { useChain } from "@/lib/client/chain";
 import type { AppState, ProgramState } from "@/lib/server/state";
-import { AddressLink } from "@/components/rv/primitives";
 import { TOKEN_SYMBOL } from "@/lib/config";
 import { AppSidebar } from "./app-sidebar";
 import { CreateProgramme } from "./create-programme";
@@ -20,22 +19,14 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
       </a>
       <AppSidebar />
       <CommandMenu />
-      <SidebarInset className="bg-transparent">
-        <div className="sticky top-0 z-10 flex h-12 items-center gap-3 border-b border-[var(--rule)] bg-[var(--paper)]/90 px-4 backdrop-blur-[2px] md:px-8">
-          <SidebarTrigger className="-ml-1.5" />
-          <p className="min-w-0 truncate text-[12.5px] text-[var(--ink-soft)]">
-            Devnet demo · test stablecoin ({TOKEN_SYMBOL}), not USDC · demo keys held by this server · a sponsor pays every fee
-          </p>
-          <span className="ml-auto hidden items-center gap-4 text-[12.5px] text-[var(--ink-soft)] md:flex">
-            <span>
-              <kbd className="rounded border border-[var(--rule)] bg-[var(--sheet)] px-1.5 py-0.5 font-sans text-[11px] text-[var(--ink)]">Ctrl K</kbd> go to or act as
-            </span>
-            {state && (
-              <span className="flex items-center gap-2">
-                Program <AddressLink address={state.programId} />
-              </span>
-            )}
+      <SidebarInset className="bg-transparent md:peer-data-[variant=inset]:m-0">
+        {/* Phones: the sidebar is a drawer, so the menu button and the demo note live up here. */}
+        <div className="sticky top-0 z-10 flex h-12 items-center gap-3 border-b border-[var(--rule)] bg-[var(--paper)]/95 px-4 md:hidden">
+          <SidebarTrigger className="-ml-1.5" aria-label="Open navigation" />
+          <span className="font-display text-[19px]" translate="no">
+            ReliefVault
           </span>
+          <span className="ml-auto text-[12px] text-[var(--ink-soft)]">Devnet demo · {TOKEN_SYMBOL}</span>
         </div>
         {error && (
           <div role="alert" className="mx-4 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md bg-[var(--brick-tint)] px-4 py-2.5 text-[14px] md:mx-8">
@@ -47,7 +38,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
             </button>
           </div>
         )}
-        <div id="main" tabIndex={-1} className="mx-auto w-full max-w-[1180px] px-4 pt-8 pb-24 outline-none md:px-8">
+        <div id="main" tabIndex={-1} className="mx-auto w-full max-w-[1200px] px-4 pt-6 pb-24 outline-none md:px-10 md:pt-9">
           {children}
         </div>
       </SidebarInset>
