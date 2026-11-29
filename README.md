@@ -4,7 +4,7 @@ ReliefVault is a Solana program and web app for voucher-based humanitarian aid. 
 
 - Live demo: https://reliefvault.vercel.app (devnet, test dUSDC)
 - Program ID (devnet): GtFgZ4kroj12dYtPUvaZzYbWAfGFXdUXuG3C44iDxCT2 ([explorer](https://explorer.solana.com/address/GtFgZ4kroj12dYtPUvaZzYbWAfGFXdUXuG3C44iDxCT2?cluster=devnet))
-- Demo video: VIDEO_LINK_PLACEHOLDER (link added at submission)
+- Demo video (2:58): https://youtu.be/ZLFapaA1CX0
 - Tracks entered: Best App Overall, Best DeFi
 - Program size: 17 instructions, 29 named errors, 20 LiteSVM tests
 - Repo map for agents: [AGENTS.md](AGENTS.md). Jump to: [Qualification checklist](#qualification-checklist), [Claims to code](#claims-to-code), [Verify it yourself](#verify-it-yourself)
@@ -28,7 +28,7 @@ The program decides every payout. The app predicts what the program will say and
 | Unique Rust program, deployed to devnet | Source: [`programs/reliefvault/src/lib.rs`](programs/reliefvault/src/lib.rs) (one Anchor program, 17 instructions). Program ID `GtFgZ4kroj12dYtPUvaZzYbWAfGFXdUXuG3C44iDxCT2`, [on Solana Explorer (devnet)](https://explorer.solana.com/address/GtFgZ4kroj12dYtPUvaZzYbWAfGFXdUXuG3C44iDxCT2?cluster=devnet). Also in [`Anchor.toml`](Anchor.toml) under `[programs.devnet]` and in the committed IDL [`idl/reliefvault.json`](idl/reliefvault.json) (`address`). |
 | Program address in README | This line: `GtFgZ4kroj12dYtPUvaZzYbWAfGFXdUXuG3C44iDxCT2` |
 | Public repo with README and setup | This README. Setup: [Run it yourself](#run-it-yourself). Licence: [MIT](LICENSE). |
-| Demo video under 3 minutes, and live demo link | Video: VIDEO_LINK_PLACEHOLDER. Live demo: https://reliefvault.vercel.app |
+| Demo video under 3 minutes, and live demo link | Video (2:58): https://youtu.be/ZLFapaA1CX0. Live demo: https://reliefvault.vercel.app |
 | Bonus: Solana libraries and SDKs | See the list below. |
 
 Solana libraries and SDKs used:
@@ -92,6 +92,8 @@ You can also create fresh ones in the [live demo](https://reliefvault.vercel.app
 ## Try it
 
 Open [the live demo](https://reliefvault.vercel.app). One person can play every role: the console's "Go to or act as" menu (Ctrl K) switches between staff, and the phone apps switch between recipients and shops.
+
+Each cycle is open for 24 hours. If the overview says no cycle is open, start one first: on [Cycles](https://reliefvault.vercel.app/cycles), plan the next cycle as Kemi Balogun (programme manager), then switch to Daniel Mensah (Finance) and approve it. Trying to approve as Kemi first shows the two-person rule refusing it.
 
 1. **Pay a vendor.** Open the [vendor app](https://reliefvault.vercel.app/vendor), pick Amina's pass, enter an amount and confirm. The vault pays Lifeline Pharmacy and the payment appears in the [ledger](https://reliefvault.vercel.app/ledger) with its transaction.
 2. **Get refused.** Switch the counter to Corner Shop and try again. Corner Shop isn't a vendor on this programme, so the program rejects the payment and the failed transaction is linked from the receipt. Market Grocer is proposed but not yet approved by Finance, so it's refused too.
