@@ -216,10 +216,54 @@ async function latestProgram(org: Address) {
     { memcmp: { offset: 0n, bytes: bytes58(AID_PROGRAM_DISCRIMINATOR), encoding: "base58" as const } },
     { memcmp: { offset: 8n, bytes: org as unknown as Base58EncodedBytes, encoding: "base58" as const } },
   ];
-  const res = await rpc.getProgramAccounts(PROGRAM_ID, { encoding: "base64", filters, commitment: "confirmed" }).send();
-  return res
-    .map((a) => ({ address: a.pubkey, ...getAidProgramDecoder().decode(b64.encode(a.account.data[0])) }))
-    .sort((a, b) => Number(b.createdTs - a.createdTs))[0];
+  try {
+    const res = await rpc.getProgramAccounts(PROGRAM_ID, { encoding: "base64", filters, commitment: "confirmed" }).send();
+    return res
+      .map((a) => ({ address: a.pubkey, ...getAidProgramDecoder().decode(b64.encode(a.account.data[0])) }))
+      .sort((a, b) => Number(b.createdTs - a.createdTs))[0];
+  } catch {
+    // Some RPC providers refuse getProgramAccounts outright (HTTP 400 on free plans).
+    return latestProgramFromHistory(org);
+  }
+}
+
+/** Last programme found through history, keyed by org, plus the org signature it came from. */
+const historyHit = new Map<string, { topSig: Signature; address: Address | null }>();
+
+/**
+ * Fallback without getProgramAccounts: create_program is one of the few
+ * instructions that takes the Org account, so the newest org transaction that
+ * also holds an AidProgram account names the latest programme. Cached until a
+ * new transaction touches the org, so polling costs one call.
+ */
+async function latestProgramFromHistory(org: Address) {
+  const sigs = await rpc.getSignaturesForAddress(org, { limit: 25, commitment: "confirmed" }).send();
+  const ok = sigs.filter((s) => !s.err);
+  const top = ok[0]?.signature;
+  let address = top && historyHit.get(org)?.topSig === top ? historyHit.get(org)!.address : undefined;
+  if (address === undefined) {
+    address = null;
+    for (const s of ok) {
+      const tx = await rpc.getTransaction(s.signature, { maxSupportedTransactionVersion: 1, encoding: "json", commitment: "confirmed" }).send();
+      const keys = (tx?.transaction.message.accountKeys ?? []) as Address[];
+      if (!keys.length) continue;
+      const infos = await rpc.getMultipleAccounts(keys, { encoding: "base64", commitment: "confirmed" }).send();
+      const hit = infos.value.findIndex((a) => {
+        if (!a || a.owner !== PROGRAM_ID) return false;
+        const data = b64.encode(a.data[0]);
+        return startsWith(data, AID_PROGRAM_DISCRIMINATOR) && b58.decode(data.slice(8, 40)) === org;
+      });
+      if (hit >= 0) {
+        address = keys[hit];
+        break;
+      }
+    }
+    if (top) historyHit.set(org, { topSig: top, address });
+  }
+  if (!address) return undefined;
+  const acc = await rpc.getAccountInfo(address, { encoding: "base64", commitment: "confirmed" }).send();
+  if (!acc.value) return undefined;
+  return { address, ...getAidProgramDecoder().decode(b64.encode(acc.value.data[0])) };
 }
 
 async function parseSignatures(list: Signature[]) {
