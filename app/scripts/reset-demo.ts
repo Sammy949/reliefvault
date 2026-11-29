@@ -8,11 +8,12 @@
 // "Plan cycle 0". The app always shows the latest programme; older ones stay
 // on-chain but drop out of view.
 
+const FUND = 2000; // test dUSDC moved from the donor into each new vault
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const base = (process.argv[2] ?? "https://reliefvault.vercel.app").replace(/\/$/, "");
 
 const steps: [string, Record<string, unknown>][] = [
-  ["Create the programme and fund 2,000 dUSDC", { action: "create", actor: "manager", days: 30, graceMinutes: 10, voucherMode: true, fund: 2000 }],
+  ["Create the programme and fund 2,000 dUSDC", { action: "create", actor: "manager", days: 30, graceMinutes: 10, voucherMode: true, fund: FUND }],
   ["Enrol Amina", { action: "enrol", actor: "officer", recipient: "amina" }],
   ["Enrol Joseph", { action: "enrol", actor: "officer", recipient: "joseph" }],
   ["Enrol Grace", { action: "enrol", actor: "officer", recipient: "grace" }],
@@ -36,10 +37,17 @@ async function post(body: Record<string, unknown>): Promise<Result> {
 }
 
 console.log(`Resetting the demo on ${base}\n`);
+
 for (const [label, body] of steps) {
   const r = await post(body);
   if (!r.ok) {
     console.error(`  ✗ ${label}: ${r.reason || r.error || "failed"}`);
+    // SPL Token's error 0x1 is InsufficientFunds: the donor can't cover the deposit.
+    if (body.action === "create" && /custom program error: 0x1\b/.test(`${r.reason} ${r.error}`)) {
+      console.error(`\nThe donor doesn't have ${FUND} test dUSDC left. Mint more (10,000 to the donor; needs app/.env and keys/), then run this again:`);
+      console.error("  bun run setup:devnet");
+      process.exit(1);
+    }
     console.error("\nStopped. Nothing after this step was sent. Run it again to start over with a new programme.");
     process.exit(1);
   }
