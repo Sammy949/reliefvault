@@ -200,6 +200,7 @@ The intended design is that recipients hold their own keys through an embedded w
 - **Private but auditable activity,** through Token-2022 confidential transfers (the ZK ElGamal proof program is enabled on mainnet and devnet, per Solana's docs) or Helius Custom Privacy Rings (under audit, Q4 2026 mainnet target).
 - **Recipient custody and recovery** through an embedded wallet.
 - **Recipient import from CSV** for field officers, and a real off-ramp partner for cash out.
+- **Push instead of poll.** The app polls, behind a cheap change check and a throttled RPC client. In production, a webhook or a small indexer would stream program events into storage, and programme addresses would come from a counter so they can be derived instead of searched for.
 
 ## What existed before the hackathon
 

@@ -23,7 +23,7 @@ type Chain = {
 };
 
 const Ctx = createContext<Chain | null>(null);
-const POLL_MS = 5000;
+const POLL_MS = 15_000;
 const ACTOR_KEY = "rv.actor";
 const DEFAULT_ACTOR: Staff = "manager";
 const actorListeners = new Set<() => void>();

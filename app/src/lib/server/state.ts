@@ -216,6 +216,7 @@ async function latestProgram(org: Address) {
     { memcmp: { offset: 0n, bytes: bytes58(AID_PROGRAM_DISCRIMINATOR), encoding: "base58" as const } },
     { memcmp: { offset: 8n, bytes: org as unknown as Base58EncodedBytes, encoding: "base58" as const } },
   ];
+  if (gpaRefused) return latestProgramFromHistory(org);
   try {
     const res = await rpc.getProgramAccounts(PROGRAM_ID, { encoding: "base64", filters, commitment: "confirmed" }).send();
     return res
@@ -223,9 +224,13 @@ async function latestProgram(org: Address) {
       .sort((a, b) => Number(b.createdTs - a.createdTs))[0];
   } catch {
     // Some RPC providers refuse getProgramAccounts outright (HTTP 400 on free plans).
+    // Don't ask again on this instance: a refused call still costs throughput.
+    gpaRefused = true;
     return latestProgramFromHistory(org);
   }
 }
+
+let gpaRefused = false;
 
 /** Last programme found through history, keyed by org, plus the org signature it came from. */
 const historyHit = new Map<string, { topSig: Signature; address: Address | null }>();
@@ -267,13 +272,28 @@ async function latestProgramFromHistory(org: Address) {
 }
 
 async function parseSignatures(list: Signature[]) {
-  // Small batches stay inside public RPC limits.
+  // Small batches; the throttled transport paces them further.
   const out: LedgerEntry[] = [];
-  for (let i = 0; i < list.length; i += 6) {
-    const chunk = await Promise.all(list.slice(i, i + 6).map(parseTx));
+  for (let i = 0; i < list.length; i += 3) {
+    const chunk = await Promise.all(list.slice(i, i + 3).map(parseTx));
     chunk.forEach((c) => out.push(...c));
   }
   return out;
+}
+
+type SigInfo = Awaited<ReturnType<ReturnType<typeof rpc.getSignaturesForAddress>["send"]>>[number];
+/** Signatures seen per address, newest first. Later reads only ask for what's newer. */
+const sigLog = new Map<string, SigInfo[]>();
+const SIG_CAP = 150;
+
+async function signaturesFor(address: Address, firstLimit: number) {
+  const known = sigLog.get(address);
+  const fresh = await rpc
+    .getSignaturesForAddress(address, known?.length ? { until: known[0].signature, limit: 100, commitment: "confirmed" } : { limit: firstLimit, commitment: "confirmed" })
+    .send();
+  const merged = [...fresh, ...(known ?? [])].slice(0, SIG_CAP);
+  sigLog.set(address, merged);
+  return merged;
 }
 
 async function readState() {
@@ -281,8 +301,9 @@ async function readState() {
   const addr = (p: Party) => signers[p].address;
   const [org] = await findOrgPda({ admin: addr("admin") });
 
-  const slotTime = await rpc.getBlockTime(await rpc.getSlot({ commitment: "confirmed" }).send()).send();
-  const now = Number(slotTime ?? Math.floor(Date.now() / 1000));
+  // The server clock stands in for the cluster clock: devnet block times track
+  // wall time within seconds, and it saves two calls on every read.
+  const now = Math.floor(Date.now() / 1000);
 
   const p = await latestProgram(org);
   const rolePdas = await Promise.all(STAFF.map(async (s) => (await findRolePda({ org, manager: addr(s) }))[0]));
@@ -314,8 +335,8 @@ async function readState() {
   const keys = groups.flat();
   const [multi, progSigs, orgSigs] = await Promise.all([
     rpc.getMultipleAccounts(keys, { encoding: "base64", commitment: "confirmed" }).send(),
-    p ? rpc.getSignaturesForAddress(p.address, { limit: 100, commitment: "confirmed" }).send() : Promise.resolve([]),
-    rpc.getSignaturesForAddress(org, { limit: 30, commitment: "confirmed" }).send(),
+    p ? signaturesFor(p.address, 50) : Promise.resolve([] as SigInfo[]),
+    signaturesFor(org, 30),
   ]);
   const accs = multi.value.map((a) => (a ? b64.encode(a.data[0]) : null));
   const take = (() => {
@@ -443,15 +464,38 @@ async function readState() {
   };
 }
 
-// Every open tab polls. Share one chain read across concurrent requests and reuse it
-// for a few seconds, so visitors don't multiply RPC load. Actions invalidate it.
-const TTL_MS = 4000;
-let cached: { at: number; value: Promise<Awaited<ReturnType<typeof readState>>> } | null = null;
+type State = Awaited<ReturnType<typeof readState>>;
 
-export function getState() {
-  if (cached && Date.now() - cached.at < TTL_MS) return cached.value;
+/*
+ * Every open tab polls, so reads are shared and gated:
+ * - within TTL_MS, every request reuses the last read with no RPC call;
+ * - after that, one cheap call asks for the newest transaction that touched the
+ *   program. Every ReliefVault transaction lists the program ID, rejections
+ *   included, so if that signature hasn't changed, nothing on-chain has and the
+ *   last read is reused;
+ * - only a new signature, or an action (invalidateState), triggers a full read.
+ * Concurrent requests share one check and one read.
+ */
+const TTL_MS = 10_000;
+let cached: { at: number; top: string | null; value: Promise<State> } | null = null;
+let checking: Promise<State> | null = null;
+
+/** Time-based fields (cycle windows, expiry) are computed from now, so it's always current. */
+const withNow = (s: State): State => ({ ...s, now: Math.floor(Date.now() / 1000) });
+
+async function newestProgramSignature() {
+  const [top] = await rpc.getSignaturesForAddress(PROGRAM_ID, { limit: 1, commitment: "confirmed" }).send();
+  return top?.signature ?? null;
+}
+
+async function refresh(): Promise<State> {
+  const top = await newestProgramSignature();
+  if (cached && top !== null && top === cached.top) {
+    cached.at = Date.now();
+    return cached.value;
+  }
   const value = readState();
-  const entry = { at: Date.now(), value };
+  const entry = { at: Date.now(), top, value };
   cached = entry;
   value.catch(() => {
     if (cached === entry) cached = null;
@@ -459,11 +503,23 @@ export function getState() {
   return value;
 }
 
-export function invalidateState() {
-  cached = null;
+export function getState(): Promise<State> {
+  if (cached && Date.now() - cached.at < TTL_MS) return cached.value.then(withNow);
+  if (!checking) {
+    const check: Promise<State> = refresh().finally(() => {
+      if (checking === check) checking = null;
+    });
+    checking = check;
+  }
+  return checking.then(withNow);
 }
 
-export type AppState = Awaited<ReturnType<typeof readState>>;
+export function invalidateState() {
+  cached = null;
+  checking = null; // a check started before the action could return pre-action state
+}
+
+export type AppState = State;
 export type ProgramState = NonNullable<AppState["program"]>;
 export type CycleState = AppState["cycles"][number];
 export type RecipientState = AppState["recipients"][number];
