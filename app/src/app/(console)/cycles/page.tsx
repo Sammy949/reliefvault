@@ -7,7 +7,10 @@ import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { WithProgramme } from "@/components/console/shell";
 import { SignedAction } from "@/components/console/signed-action";
-import { Amount, PageHeader, Predict, Status, TxLink, type StatusWord } from "@/components/rv/primitives";
+import { Amount, Predict, Status, TxLink, type StatusWord } from "@/components/rv/primitives";
+import { CycleGlyph, StampGlyph, StubGlyph, VaultGlyph } from "@/components/rv/glyphs";
+import { PageTop, Stat, StatStrip } from "@/components/rv/patterns";
+import { formatAmount } from "@/lib/config";
 import { dateTime } from "@/components/rv/stub";
 import { useChain } from "@/lib/client/chain";
 import { phase, windowText, type Phase } from "@/lib/cycles";
@@ -30,12 +33,16 @@ const COLUMNS: { status: CycleState["status"]; title: string; note: string }[] =
 function Board({ s }: { s: S }) {
   return (
     <div>
-      <PageHeader
-        title="Cycles"
-        lede="Planned by a programme manager, approved by Finance. The program refuses approval from whoever planned the cycle."
-      >
+      <PageTop title="Cycles" sub="Planned by a programme manager, approved by Finance. The planner can never approve.">
         <PlanCycleSheet s={s} />
-      </PageHeader>
+      </PageTop>
+
+      <StatStrip>
+        <Stat icon={StampGlyph} label="Waiting for Finance" value={s.cycles.filter((c) => c.status === "Planned").length} hint="planned, not yet approved" live={s.cycles.some((c) => c.status === "Planned")} />
+        <Stat icon={CycleGlyph} label="Open now" value={s.cycles.filter((c) => ["Open", "In grace"].includes(phase(c, s.program, s.now))).length} hint="recipients can claim" />
+        <Stat icon={VaultGlyph} label="Issued" value={formatAmount(s.cycles.reduce((a, c) => a + BigInt(c.totalIssued), 0n))} hint="dUSDC across all cycles" />
+        <Stat icon={StubGlyph} label="Lapsed to the vault" value={formatAmount(s.cycles.reduce((a, c) => a + BigInt(c.released), 0n))} hint="unspent vouchers released" />
+      </StatStrip>
 
       <div className="grid gap-6 lg:grid-cols-3">
         {COLUMNS.map((col) => {
@@ -86,7 +93,7 @@ function CycleCard({ c, s }: { c: CycleState; s: S }) {
   const live = phaseWord(ph);
 
   return (
-    <article className="rounded-md bg-[var(--sheet)]">
+    <article className="overflow-hidden rounded-xl bg-[var(--sheet)]">
       <div className="px-5 pt-4 pb-4">
         <div className="flex items-baseline justify-between gap-3">
           <h3 className="font-display text-[24px] leading-none">Cycle {c.index}</h3>

@@ -2,13 +2,15 @@
 
 import { Suspense, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageSkeleton, WithProgramme } from "@/components/console/shell";
 import { useQueryParam } from "@/lib/client/use-query-param";
 import { ActingNote, SignedAction } from "@/components/console/signed-action";
-import { AddressLink, Amount, PageHeader, Status, TxLink } from "@/components/rv/primitives";
+import { AddressLink, Amount, Arrow, Empty, Status, TxLink } from "@/components/rv/primitives";
+import { CycleGlyph, PassGlyph, StampGlyph, VaultGlyph } from "@/components/rv/glyphs";
+import { Cell2, FilterRow, FilterTabs, PageTop, SearchPill, Stat, StatStrip, tbodyRow, theadRow } from "@/components/rv/patterns";
+import { liveCycle } from "@/lib/cycles";
+import { formatAmount } from "@/lib/config";
 import { dateTime } from "@/components/rv/stub";
 import { useChain } from "@/lib/client/chain";
 import { explain, INSTRUCTION_LABEL, partyName } from "@/lib/explain";
@@ -25,78 +27,103 @@ export default function RecipientsPage() {
   );
 }
 
+type Filter = "all" | "active" | "inactive" | "unenrolled";
+
 function Recipients({ s }: { s: S }) {
   const { actor } = useChain();
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
   // The helpdesk panel is in the URL, so a support link can open one person directly.
   const [open, setOpen] = useQueryParam<RecipientParty>("r", RECIPIENTS, null);
+  const rec = (who: RecipientParty) => s.recipients.find((x) => x.party === who);
+  const state = (who: RecipientParty): Exclude<Filter, "all"> => {
+    const r = rec(who);
+    return !r ? "unenrolled" : r.active ? "active" : "inactive";
+  };
+  const count = (f: Filter) => (f === "all" ? RECIPIENTS.length : RECIPIENTS.filter((w) => state(w) === f).length);
   const q = query.trim().toLowerCase();
-  const rows = RECIPIENTS.filter((r) => !q || PARTY_INFO[r].name.toLowerCase().includes(q) || s.parties[r].address.toLowerCase().includes(q));
+  const rows = RECIPIENTS.filter(
+    (w) => (filter === "all" || state(w) === filter) && (!q || PARTY_INFO[w].name.toLowerCase().includes(q) || s.parties[w].address.toLowerCase().includes(q)),
+  );
+  const live = liveCycle(s.cycles, s.program, s.now);
+  const claimedLive = live ? s.recipients.filter((r) => r.lastClaimedCycle >= live.index).length : 0;
+  const unspent = s.recipients.reduce((a, r) => a + BigInt(r.voucherBalance), 0n);
 
   return (
     <div>
-      <PageHeader
-        title="Recipients"
-        lede="Field officers enrol and deactivate. On-chain each person is a pseudonymous key; names stay in the organisation's records."
-      >
-        <Input
-          type="search"
-          name="recipient-search"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="Find by name or wallet…"
-          aria-label="Find a recipient by name or wallet"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="h-10 w-64 bg-[var(--sheet)]"
-        />
-      </PageHeader>
+      <PageTop title="Recipients" sub="Field officers enrol and deactivate. Names stay in the organisation's records; on-chain each person is a key." />
+
+      <StatStrip>
+        <Stat icon={PassGlyph} label="Active" value={count("active")} hint={`${count("unenrolled")} not enrolled yet`} live={count("active") > 0} />
+        <Stat icon={CycleGlyph} label={live ? `Claimed cycle ${live.index}` : "Claimed this cycle"} value={live ? `${claimedLive} / ${s.program.activeRecipients}` : "–"} hint={live ? "one claim per person per cycle" : "no cycle open"} />
+        <Stat icon={VaultGlyph} label="Unspent vouchers" value={formatAmount(unspent)} hint="dUSDC reserved in the vault" />
+        <Stat icon={StampGlyph} label="Inactive" value={count("inactive")} hint="can't claim or spend" onClick={count("inactive") ? () => setFilter("inactive") : undefined} />
+      </StatStrip>
 
       <ActingNote need="Field officer" verb="enrol or deactivate recipients" />
-      <div className="overflow-x-auto rounded-md bg-[var(--sheet)]">
-        <Table className="min-w-[860px]">
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead className="pl-5">Recipient</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Last claimed</TableHead>
-              <TableHead className="text-right">Voucher left</TableHead>
-              <TableHead className="text-right">Claimed to date</TableHead>
-              <TableHead>Enrolled by</TableHead>
-              <TableHead className="pr-5 text-right">
+      <FilterRow>
+        <FilterTabs
+          label="Filter recipients"
+          value={filter}
+          onChange={setFilter}
+          items={[
+            { value: "all", label: "All", count: count("all") },
+            { value: "active", label: "Active", count: count("active") },
+            { value: "inactive", label: "Inactive", count: count("inactive") },
+            { value: "unenrolled", label: "Not enrolled", count: count("unenrolled") },
+          ]}
+        />
+        <SearchPill value={query} onChange={setQuery} label="Find a recipient by name or wallet" placeholder="Find by name or wallet…" />
+      </FilterRow>
+
+      {rows.length === 0 ? (
+        <div className="mt-6">
+          <Empty title="No recipients match">Try another filter or search.</Empty>
+        </div>
+      ) : (
+        <table className="mt-6 w-full border-separate border-spacing-0 text-left text-[13px]">
+          <thead className="hidden md:table-header-group">
+            <tr className={theadRow}>
+              <th scope="col">Recipient</th>
+              <th scope="col">Status</th>
+              <th scope="col">Last claimed</th>
+              <th scope="col" className="!text-right">Voucher left</th>
+              <th scope="col" className="!text-right">Claimed to date</th>
+              <th scope="col">Enrolled by</th>
+              <th scope="col" className="!text-right">
                 <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
             {rows.map((who) => {
-              const r = s.recipients.find((x) => x.party === who);
+              const r = rec(who);
               return (
-                <TableRow key={who} className="align-top hover:bg-[var(--paper)]/40">
-                  <TableCell className="py-4 pl-5">
-                    <button className="text-left font-medium underline-offset-2 hover:underline" onClick={() => setOpen(who)}>
-                      {PARTY_INFO[who].name}
-                    </button>
-                    <div>
-                      <AddressLink address={s.parties[who].address} />
+                <tr key={who} className={tbodyRow}>
+                  <td>
+                    <div className="flex items-center gap-3">
+                      <span className="grid size-10 flex-none place-items-center rounded-full bg-[var(--sheet)] text-[13px] font-semibold text-[var(--ink)]">{PARTY_INFO[who].name[0]}</span>
+                      <div className="min-w-0">
+                        <button className="block truncate text-left text-[14px] font-medium underline-offset-2 hover:underline" onClick={() => setOpen(who)}>
+                          {PARTY_INFO[who].name}
+                        </button>
+                        <AddressLink address={s.parties[who].address} />
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2 md:hidden">
+                          {r ? <Status word={r.active ? "Active" : "Inactive"} /> : <span className="text-[var(--ink-soft)]">Not enrolled</span>}
+                          {r && BigInt(r.voucherBalance) > 0n && <Amount raw={r.voucherBalance} />}
+                        </div>
+                      </div>
                     </div>
-                  </TableCell>
-                  <TableCell className="py-4">{r ? <Status word={r.active ? "Active" : "Inactive"} /> : <span className="text-[13px] text-[var(--ink-faint)]">Not enrolled</span>}</TableCell>
-                  <TableCell className="py-4 text-right tabular-nums">{r && r.lastClaimedCycle >= 0 ? `Cycle ${r.lastClaimedCycle}` : "–"}</TableCell>
-                  <TableCell className="py-4 text-right">
-                    {r && BigInt(r.voucherBalance) > 0n ? (
-                      <>
-                        <Amount raw={r.voucherBalance} />
-                        <p className="text-[12px] text-[var(--ink-soft)]">cycle {r.voucherCycle}</p>
-                      </>
-                    ) : (
-                      <span className="text-[var(--ink-faint)]">–</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="py-4 text-right">{r ? <Amount raw={r.totalClaimed} /> : "–"}</TableCell>
-                  <TableCell className="py-4">{r ? partyName(s, r.enrolledBy) : "–"}</TableCell>
-                  <TableCell className="py-4 pr-5">
-                    <div className="flex justify-end gap-2">
+                  </td>
+                  <td className="hidden md:table-cell">{r ? <Status word={r.active ? "Active" : "Inactive"} /> : <span className="text-[var(--ink-soft)]">Not enrolled</span>}</td>
+                  <td className="hidden tabular-nums md:table-cell">{r && r.lastClaimedCycle >= 0 ? `Cycle ${r.lastClaimedCycle}` : "–"}</td>
+                  <td className="hidden text-right md:table-cell">
+                    {r && BigInt(r.voucherBalance) > 0n ? <Cell2 top={<Amount raw={r.voucherBalance} />} sub={`cycle ${r.voucherCycle}`} /> : <span className="text-[var(--ink-soft)]">–</span>}
+                  </td>
+                  <td className="hidden text-right md:table-cell">{r ? <Amount raw={r.totalClaimed} /> : "–"}</td>
+                  <td className="hidden md:table-cell">{r ? partyName(s, r.enrolledBy) : "–"}</td>
+                  <td className="w-0 text-right">
+                    <div className="flex justify-end gap-1">
                       {!r && <SignedAction body={{ action: "enrol", actor, recipient: who }} label="Enrol" size="sm" compact />}
                       {r && (
                         <SignedAction
@@ -111,7 +138,7 @@ function Recipients({ s }: { s: S }) {
                                   title: `Deactivate ${PARTY_INFO[who].name}?`,
                                   body:
                                     BigInt(r.voucherBalance) > 0n
-                                      ? `${PARTY_INFO[who].name} loses the unspent voucher (${(Number(BigInt(r.voucherBalance)) / 1e6).toLocaleString()} dUSDC) and can't claim until reactivated. The money stays in the vault.`
+                                      ? `${PARTY_INFO[who].name} loses the unspent voucher (${formatAmount(r.voucherBalance)} dUSDC) and can't claim until reactivated. The money stays in the vault.`
                                       : `${PARTY_INFO[who].name} can't claim or spend until reactivated.`,
                                   action: "Deactivate",
                                 }
@@ -119,20 +146,18 @@ function Recipients({ s }: { s: S }) {
                           }
                         />
                       )}
-                      <Button variant="ghost" size="sm" onClick={() => setOpen(who)}>
-                        History
+                      <Button variant="ghost" size="sm" onClick={() => setOpen(who)} className="hidden md:inline-flex">
+                        History <Arrow />
                       </Button>
                     </div>
-                  </TableCell>
-                </TableRow>
+                  </td>
+                </tr>
               );
             })}
-          </TableBody>
-        </Table>
-      </div>
-      <p className="mt-3 text-[12.5px] text-[var(--ink-soft)]">
-        Deactivating forfeits any unspent voucher; its reservation returns to the vault. Pseudonymous but linkable: anyone can follow a wallet&apos;s activity, but no names are stored on-chain.
-      </p>
+          </tbody>
+        </table>
+      )}
+      <p className="mt-4 text-[12.5px] text-[var(--ink-soft)]">Pseudonymous but linkable: anyone can follow a wallet&apos;s activity, but no names are stored on-chain.</p>
 
       <Helpdesk s={s} who={open} onClose={() => setOpen(null)} />
     </div>

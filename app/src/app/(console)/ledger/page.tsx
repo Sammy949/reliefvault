@@ -1,11 +1,13 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import { DownloadGlyph } from "@/components/rv/glyphs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageSkeleton, WithProgramme } from "@/components/console/shell";
 import { useQueryParam } from "@/lib/client/use-query-param";
-import { AddressLink, Amount, Empty, PageHeader, Section } from "@/components/rv/primitives";
+import { AddressLink, Amount, Empty, Section } from "@/components/rv/primitives";
+import { CounterGlyph, DownloadGlyph, StampGlyph, StubGlyph, VaultGlyph } from "@/components/rv/glyphs";
+import { FilterTabs, PageTop, Stat, StatStrip } from "@/components/rv/patterns";
+import { formatAmount } from "@/lib/config";
 import { Stub, isMoneyEntry } from "@/components/rv/stub";
 import { download, reconciliationCsv, vendorSummary, vendorSummaryCsv } from "@/lib/client/csv";
 import { partyName } from "@/lib/explain";
@@ -34,26 +36,28 @@ function Ledger({ s }: { s: S }) {
 
   return (
     <div>
-      <PageHeader
-        title="Ledger"
-        lede="Each redemption is a voucher stub joined to the payment it triggered. Donor, NGO and vendor read the same record, rejections included."
-      />
+      <PageTop title="Ledger" sub="Every redemption is a voucher stub joined to the payment it triggered. Rejections stay on the record." />
+
+      <StatStrip>
+        <Stat icon={VaultGlyph} label="Paid to vendors" value={formatAmount(s.program.totals.redeemed)} hint="dUSDC, vault to vendor in one step" live={counts.redeemed > 0} />
+        <Stat icon={StubGlyph} label="Redemptions" value={counts.redeemed} hint="each joined to its payment" onClick={counts.redeemed ? () => setFilter("redeemed") : undefined} />
+        <Stat icon={StampGlyph} label="Refused on-chain" value={counts.rejected} hint="kept on the record, never hidden" onClick={counts.rejected ? () => setFilter("rejected") : undefined} />
+        <Stat icon={CounterGlyph} label="Vendors reconciled" value={`${summary.filter((v) => v.match || v.counterCount === 0).length} / ${summary.length}`} hint="events vs on-chain counters" />
+      </StatStrip>
 
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0">
-          <div role="group" aria-label="Show" className="mb-4 flex gap-5 border-b border-[var(--rule)] text-[14px]">
-            {(["all", "redeemed", "rejected"] as const).map((f) => (
-              <button
-                key={f}
-                aria-pressed={filter === f}
-                onClick={() => setFilter(f)}
-                className="-mb-px border-b-2 border-transparent pb-2 text-[var(--ink-soft)] hover:text-[var(--ink)] aria-pressed:border-[var(--ink)] aria-pressed:font-semibold aria-pressed:text-[var(--ink)]"
-              >
-                {f === "all" ? "Everything" : f === "redeemed" ? "Redemptions" : "Rejected"}{" "}
-                <span className="tabular-nums text-[12px] font-normal text-[var(--ink-faint)]">{counts[f]}</span>
-              </button>
-            ))}
-          </div>
+          <FilterTabs
+            label="Show"
+            value={filter}
+            onChange={setFilter}
+            className="mb-5"
+            items={[
+              { value: "all", label: "Everything", count: counts.all },
+              { value: "redeemed", label: "Redemptions", count: counts.redeemed },
+              { value: "rejected", label: "Refused", count: counts.rejected },
+            ]}
+          />
           {entries.length === 0 ? (
             <Empty title={filter === "rejected" ? "No rejected attempts yet" : "Nothing on the record yet"}>
               {filter === "rejected" ? "Try paying the Corner Shop from the vendor app, or claiming twice." : "Claims, payments and funding will appear here."}

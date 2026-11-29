@@ -3,10 +3,12 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { WithProgramme } from "@/components/console/shell";
 import { SignedAction } from "@/components/console/signed-action";
-import { AddressLink, Empty, PageHeader, Section, Status, TxLink } from "@/components/rv/primitives";
+import { AddressLink, Empty, Status, TxLink } from "@/components/rv/primitives";
+import { CycleGlyph, PassGlyph, StampGlyph, StubGlyph } from "@/components/rv/glyphs";
+import { Cell2, FilterRow, FilterTabs, PageTop, Stat, StatStrip, tbodyRow, theadRow } from "@/components/rv/patterns";
+import { cn } from "@/lib/utils";
 import { dateTime } from "@/components/rv/stub";
 import { useChain } from "@/lib/client/chain";
 import { explain, INSTRUCTION_LABEL, partyKey, partyName } from "@/lib/explain";
@@ -58,96 +60,101 @@ function rowFor(s: S, e: LedgerEntry): Row | null {
   }
 }
 
+type ResultFilter = "all" | "ok" | "rejected";
+
 function Audit({ s }: { s: S }) {
   const [who, setWho] = useState<string>("all");
-  const [result, setResult] = useState<string>("all");
+  const [result, setResult] = useState<ResultFilter>("all");
   const rows = useMemo(() => s.ledger.map((e) => rowFor(s, e)).filter((r): r is Row => r !== null), [s]);
-  const shown = rows.filter((r) => (who === "all" || partyKey(s, r.actor) === who) && (result === "all" || (result === "ok") === r.ok));
+  const byWho = rows.filter((r) => who === "all" || partyKey(s, r.actor) === who);
+  const shown = byWho.filter((r) => result === "all" || (result === "ok") === r.ok);
+  const refused = rows.filter((r) => !r.ok).length;
+  const approvals = rows.filter((r) => /^Approved/.test(r.action)).length;
 
   return (
     <div>
-      <PageHeader title="Audit log" lede="Every administrative action, read from program events and failed transactions. Nothing here is typed in by hand." />
+      <PageTop title="Audit log" sub="Every administrative action, read from program events and failed transactions. Nothing here is typed by hand." />
+
+      <StatStrip>
+        <Stat icon={StampGlyph} label="Actions on record" value={rows.length} hint="from events and failed transactions" />
+        <Stat icon={CycleGlyph} label="Approvals" value={approvals} hint="each by a second person" live={approvals > 0} />
+        <Stat icon={StubGlyph} label="Refused by the program" value={refused} hint="wrong role or same person" onClick={refused ? () => setResult("rejected") : undefined} />
+        <Stat icon={PassGlyph} label="People with keys" value={s.staff.filter((m) => m.party === "admin" || m.active).length} hint="admin plus active roles" />
+      </StatStrip>
 
       <Team s={s} />
 
-      <Section
-        title="Actions"
-        className="mt-12"
-        aside={
-          <div className="flex flex-wrap gap-2">
-            <Select value={who} onValueChange={setWho}>
-              <SelectTrigger className="h-9 w-48 bg-[var(--sheet)]" aria-label="Filter by person">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Everyone</SelectItem>
-                {STAFF.map((p) => (
-                  <SelectItem key={p} value={p}>
-                    {PARTY_INFO[p].name} · {PARTY_INFO[p].title}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={result} onValueChange={setResult}>
-              <SelectTrigger className="h-9 w-36 bg-[var(--sheet)]" aria-label="Filter by result">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All results</SelectItem>
-                <SelectItem value="ok">Accepted</SelectItem>
-                <SelectItem value="rejected">Rejected</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        }
-      >
+      <section className="mt-12">
+        <FilterRow>
+          <FilterTabs
+            label="Filter by result"
+            value={result}
+            onChange={setResult}
+            items={[
+              { value: "all", label: "All", count: byWho.length },
+              { value: "ok", label: "Accepted", count: byWho.filter((r) => r.ok).length },
+              { value: "rejected", label: "Refused", count: byWho.filter((r) => !r.ok).length },
+            ]}
+          />
+          <Select value={who} onValueChange={setWho}>
+            <SelectTrigger className="h-9 w-full rounded-full border-0 bg-[var(--sheet)] sm:w-64" aria-label="Filter by person">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Everyone</SelectItem>
+              {STAFF.map((p) => (
+                <SelectItem key={p} value={p}>
+                  {PARTY_INFO[p].name} · {PARTY_INFO[p].title}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FilterRow>
+
         {shown.length === 0 ? (
-          <Empty title="No matching actions" />
-        ) : (
-          <div className="overflow-x-auto rounded-md bg-[var(--sheet)]">
-            <Table className="min-w-[820px]">
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="pl-5">When</TableHead>
-                  <TableHead>Who</TableHead>
-                  <TableHead>Action</TableHead>
-                  <TableHead>Detail</TableHead>
-                  <TableHead>Result</TableHead>
-                  <TableHead className="pr-5 text-right">Record</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {shown.map((r) => {
-                  const k = partyKey(s, r.actor);
-                  return (
-                    <TableRow key={r.key} className={r.ok ? "transition-colors duration-100 hover:bg-[var(--paper)]/45" : "bg-[#f5efec] hover:bg-[#f1e8e4]"}>
-                      <TableCell className="py-3 pl-5 text-[13px] tabular-nums text-[var(--ink-soft)]">{dateTime(r.time)}</TableCell>
-                      <TableCell className="py-3">
-                        {r.actor ? (
-                          <>
-                            <p className="font-medium">{partyName(s, r.actor)}</p>
-                            {k && <p className="text-[12px] text-[var(--ink-soft)]">{PARTY_INFO[k].title}</p>}
-                          </>
-                        ) : (
-                          <span className="text-[var(--ink-soft)]">Anyone</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="py-3">{r.action}</TableCell>
-                      <TableCell className="max-w-[360px] py-3 text-[13px] whitespace-normal text-[var(--ink-soft)]">{r.detail}</TableCell>
-                      <TableCell className="py-3">
-                        <Status word={r.ok ? "Accepted" : "Rejected"} />
-                      </TableCell>
-                      <TableCell className="py-3 pr-5 text-right">
-                        <TxLink sig={r.sig} className={r.ok ? "" : "text-[var(--brick)]"}>Tx</TxLink>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+          <div className="mt-6">
+            <Empty title="No matching actions">Try another person or result.</Empty>
           </div>
+        ) : (
+          <table className="mt-6 w-full border-separate border-spacing-0 text-left text-[13px]">
+            <thead className="hidden md:table-header-group">
+              <tr className={theadRow}>
+                <th scope="col">Action</th>
+                <th scope="col">Who</th>
+                <th scope="col">When</th>
+                <th scope="col">Result</th>
+                <th scope="col" className="!text-right">Record</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((r) => {
+                const k = partyKey(s, r.actor);
+                return (
+                  <tr key={r.key} className={cn(tbodyRow, !r.ok && "[&>td]:bg-[#f5efec]")}>
+                    <td className="max-w-[420px]">
+                      <Cell2 top={<span className="font-medium">{r.action}</span>} sub={r.detail || undefined} className="[&>div:last-child]:whitespace-normal" />
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px] text-[var(--ink-soft)] md:hidden">
+                        <Status word={r.ok ? "Accepted" : "Rejected"} />
+                        {r.actor ? partyName(s, r.actor) : "Anyone"} · {dateTime(r.time)}
+                      </div>
+                    </td>
+                    <td className="hidden md:table-cell">{r.actor ? <Cell2 top={partyName(s, r.actor)} sub={k ? PARTY_INFO[k].title : undefined} /> : <span className="text-[var(--ink-soft)]">Anyone</span>}</td>
+                    <td className="hidden tabular-nums text-[var(--ink-soft)] md:table-cell">{dateTime(r.time)}</td>
+                    <td className="hidden md:table-cell">
+                      <Status word={r.ok ? "Accepted" : "Rejected"} />
+                    </td>
+                    <td className="w-0 text-right">
+                      <TxLink sig={r.sig} className={r.ok ? "" : "text-[var(--brick)]"}>
+                        Tx
+                      </TxLink>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         )}
-      </Section>
+      </section>
     </div>
   );
 }
@@ -156,62 +163,70 @@ function Team({ s }: { s: S }) {
   const { act, actor, pending } = useChain();
   const signingAsAdmin = actor === "admin";
   return (
-    <Section title="Who holds which key">
-      <div className="overflow-x-auto rounded-md bg-[var(--sheet)]">
-        <Table className="min-w-[720px]">
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead className="pl-5">Person</TableHead>
-              <TableHead>Key</TableHead>
-              <TableHead>Role on-chain</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="pr-5 text-right">
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {s.staff.map((m) => (
-              <TableRow key={m.party} className="transition-colors duration-100 hover:bg-[var(--paper)]/45">
-                <TableCell className="py-3 pl-5 font-medium">{PARTY_INFO[m.party].name}</TableCell>
-                <TableCell className="py-3">
-                  <AddressLink address={m.address} />
-                </TableCell>
-                <TableCell className="py-3">{m.party === "admin" ? "Org admin (assigns roles, holds none)" : (m.role ?? "None")}</TableCell>
-                <TableCell className="py-3">{m.party === "admin" ? <Status word="Active" /> : m.role ? <Status word={m.active ? "Active" : "Revoked"} /> : "–"}</TableCell>
-                <TableCell className="py-3 pr-5 text-right">
-                  {m.party !== "admin" && signingAsAdmin && m.active && (
-                    <SignedAction
-                      body={{ action: "revokeRole", key: m.party }}
-                      label="Revoke"
-                      variant="ghost"
-                      size="sm"
-                      compact
-                      className="flex justify-end"
-                      confirm={{
-                        title: `Revoke ${PARTY_INFO[m.party].name}'s role?`,
-                        body: `${PARTY_INFO[m.party].name} loses the ${m.role?.toLowerCase()} role on the next transaction. Anything they already planned or approved stays on the record. You can grant the role again later.`,
-                        action: "Revoke role",
-                      }}
-                    />
-                  )}
-                  {m.party !== "admin" && signingAsAdmin && !m.active && (
-                    <Button variant="ghost" size="sm" disabled={pending !== null} onClick={() => act({ action: "setRole", key: m.party, role: m.party as Exclude<Staff, "admin"> })}>
-                      Grant {STAFF_ROLE[m.party as Exclude<Staff, "admin">]}
-                    </Button>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+    <section>
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-[15px] font-semibold">Who holds which key</h2>
+        <p className="text-[12.5px] text-[var(--ink-soft)]">{signingAsAdmin ? "Signing as the admin: you can grant and revoke roles." : "Only the org admin can grant or revoke roles."}</p>
       </div>
-      <p className="mt-2 text-[12.5px] text-[var(--ink-soft)]">
-        {signingAsAdmin
-          ? "You are signing as the admin: you can grant and revoke roles. A revoked key loses its permissions on the next transaction."
-          : "Only the org admin can grant or revoke roles. Switch to Ruth in the sidebar to try it."}{" "}
-        The program enforces distinct keys, not distinct people.
-      </p>
-    </Section>
+      <table className="w-full border-separate border-spacing-0 text-left text-[13px]">
+        <thead className="hidden md:table-header-group">
+          <tr className={theadRow}>
+            <th scope="col">Person</th>
+            <th scope="col">Role on-chain</th>
+            <th scope="col">Status</th>
+            <th scope="col" className="!text-right">
+              <span className="sr-only">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {s.staff.map((m) => (
+            <tr key={m.party} className={tbodyRow}>
+              <td>
+                <div className="flex items-center gap-3">
+                  <span className="grid size-9 flex-none place-items-center rounded-full bg-[var(--sheet)] text-[12px] font-semibold">
+                    {PARTY_INFO[m.party].name
+                      .split(" ")
+                      .map((w) => w[0])
+                      .join("")}
+                  </span>
+                  <div className="min-w-0">
+                    <Cell2 top={<span className="font-medium">{PARTY_INFO[m.party].name}</span>} sub={<AddressLink address={m.address} />} />
+                    <p className="mt-1 text-[12px] text-[var(--ink-soft)] md:hidden">
+                      {m.party === "admin" ? "Org admin" : m.role ? `${m.role}${m.active ? "" : ", revoked"}` : "No role"}
+                    </p>
+                  </div>
+                </div>
+              </td>
+              <td className="hidden md:table-cell">{m.party === "admin" ? "Org admin · assigns roles, holds none" : (m.role ?? "None")}</td>
+              <td className="hidden md:table-cell">{m.party === "admin" ? <Status word="Active" /> : m.role ? <Status word={m.active ? "Active" : "Revoked"} /> : "–"}</td>
+              <td className="w-0 text-right">
+                {m.party !== "admin" && signingAsAdmin && m.active && (
+                  <SignedAction
+                    body={{ action: "revokeRole", key: m.party }}
+                    label="Revoke"
+                    variant="ghost"
+                    size="sm"
+                    compact
+                    className="flex justify-end"
+                    confirm={{
+                      title: `Revoke ${PARTY_INFO[m.party].name}'s role?`,
+                      body: `${PARTY_INFO[m.party].name} loses the ${m.role?.toLowerCase()} role on the next transaction. Anything they already planned or approved stays on the record. You can grant the role again later.`,
+                      action: "Revoke role",
+                    }}
+                  />
+                )}
+                {m.party !== "admin" && signingAsAdmin && !m.active && (
+                  <Button variant="ghost" size="sm" disabled={pending !== null} onClick={() => act({ action: "setRole", key: m.party, role: m.party as Exclude<Staff, "admin"> })}>
+                    Grant {STAFF_ROLE[m.party as Exclude<Staff, "admin">]}
+                  </Button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-2 text-[12.5px] text-[var(--ink-soft)]">The program enforces distinct keys, not distinct people.</p>
+    </section>
   );
 }
