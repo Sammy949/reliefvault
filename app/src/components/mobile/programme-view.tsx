@@ -9,7 +9,7 @@ import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartToo
 import { Gate, type Live } from "./shared";
 
 const chartConfig = {
-  issued: { label: "Issued", color: "#8fae95" },
+  issued: { label: "Issued", color: "#6ee7b7" },
   redeemed: { label: "Redeemed", color: "var(--forest)" },
 } satisfies ChartConfig;
 

@@ -148,7 +148,7 @@ function ApprovalCard({ s }: { s: S }) {
   const isFinance = me?.role === "Finance" && me.active;
   return (
     <ActionCard
-      tile="bg-[linear-gradient(150deg,#cfe0c8,#eef3ea_70%)]"
+      tile="bg-[linear-gradient(150deg,#d1fae5,#f2f8f4_70%)]"
       preview={
         c ? (
           <Mini>

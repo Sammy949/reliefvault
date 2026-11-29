@@ -7,14 +7,14 @@
    See notes/design-checklist.md. Light only: the product is paper. */
 
 :root {
-  --paper: #e7ede3;
-  --paper-deep: #dbe3d5;
-  --sheet: #f3f6f0;
-  --ink: #15201a;
+  --paper: #edf2ef;
+  --paper-deep: #e1e9e4;
+  --sheet: #f6f9f7;
+  --ink: #0f1d18;
   --ink-soft: #4a5a50;
   --ink-faint: #5a685f;
-  --forest: #2e5a44;
-  --forest-tint: #d3e2d6;
+  --forest: #047857;
+  --forest-tint: #d1fae5;
   --brick: #8b3a2f;
   --brick-tint: #ecd9d3;
   /* Time pressure only (a cycle in its grace window). Desaturated, tonal. */
@@ -35,30 +35,30 @@
   --popover-foreground: var(--ink);
   --primary: var(--ink);
   --primary-foreground: var(--sheet);
-  --secondary: #dce4d7;
+  --secondary: #e3ebe6;
   --secondary-foreground: var(--ink);
-  --muted: #dce4d7;
+  --muted: #e3ebe6;
   --muted-foreground: var(--ink-soft);
-  --accent: #dce4d7;
+  --accent: #e3ebe6;
   --accent-foreground: var(--ink);
   --destructive: var(--brick);
-  --border: #c9d3c3;
-  --input: #c3cebd;
+  --border: #d3ddd7;
+  --input: #cdd8d1;
   --ring: var(--forest);
   --chart-1: var(--forest);
-  --chart-2: #8fae95;
-  --chart-3: #a3b8a0;
+  --chart-2: #6ee7b7;
+  --chart-3: #a7f3d0;
   --chart-4: var(--brick);
   --chart-5: var(--ink-soft);
   /* The sidebar is the ink itself: a dark green-black panel beside the paper. */
-  --sidebar: #15201a;
-  --sidebar-foreground: #c9d4c4;
-  --sidebar-primary: #f3f6f0;
-  --sidebar-primary-foreground: #15201a;
-  --sidebar-accent: #24322a;
-  --sidebar-accent-foreground: #f3f6f0;
-  --sidebar-border: #26332b;
-  --sidebar-ring: #8fae95;
+  --sidebar: #0f1d18;
+  --sidebar-foreground: #c6d6cd;
+  --sidebar-primary: #f6f9f7;
+  --sidebar-primary-foreground: #0f1d18;
+  --sidebar-accent: #173029;
+  --sidebar-accent-foreground: #f6f9f7;
+  --sidebar-border: #1c342c;
+  --sidebar-ring: #6ee7b7;
 }
 
 @theme inline {
@@ -123,7 +123,7 @@
     /* Browser surfaces belong to the palette too. */
     accent-color: var(--forest);
     caret-color: var(--forest);
-    -webkit-tap-highlight-color: rgba(46, 90, 68, 0.12);
+    -webkit-tap-highlight-color: rgba(4, 120, 87, 0.12);
     touch-action: manipulation;
   }
   h1,
@@ -172,8 +172,8 @@
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
-::-webkit-scrollbar-thumb:hover { background: #aebba8; }
-[data-sidebar="sidebar"] ::-webkit-scrollbar-thumb { background: #2c3a31; }
+::-webkit-scrollbar-thumb:hover { background: #b6c4bb; }
+[data-sidebar="sidebar"] ::-webkit-scrollbar-thumb { background: #23403a; }
 @supports not selector(::-webkit-scrollbar) {
   * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 }

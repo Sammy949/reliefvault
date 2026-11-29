@@ -98,7 +98,7 @@ export function Qr({ value, label, className }: { value: string; label: string; 
   return (
     <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label} className={className} shapeRendering="crispEdges">
       <rect width={size} height={size} fill="#fff" />
-      <path d={rects.join("")} fill="#15201a" />
+      <path d={rects.join("")} fill="#0f1d18" />
     </svg>
   );
 }
