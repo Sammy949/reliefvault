@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "codegen": "node scripts/codama.mjs",
-    "setup:devnet": "bun scripts/setup-devnet.ts"
+    "setup:devnet": "bun scripts/setup-devnet.ts",
+    "reset:demo": "bun scripts/reset-demo.ts"
   },
   "dependencies": {
     "@phosphor-icons/react": "2.1.10",
