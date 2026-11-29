@@ -48,8 +48,8 @@ export function Stat({
   );
   const box = "min-w-0 text-left lg:px-6 lg:first:pl-0";
   return onClick ? (
-    <button type="button" onClick={onClick} className={cn(box, "group cursor-pointer")}>
-      <span className="-m-2 block rounded-xl p-2 transition-colors group-hover:bg-[var(--sheet)]">{body}</span>
+    <button type="button" onClick={onClick} className={cn(box, "group flex cursor-pointer items-start")}>
+      <span className="-m-2 block w-full rounded-xl p-2 transition-colors group-hover:bg-[var(--sheet)]">{body}</span>
     </button>
   ) : (
     <div className={box}>{body}</div>

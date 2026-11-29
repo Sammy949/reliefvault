@@ -47,7 +47,7 @@ export function Amount({ raw, className, unit = true, unitClassName }: { raw: st
   );
 }
 
-export type StatusWord = "Planned" | "Approved" | "Closed" | "Proposed" | "Revoked" | "Redeemed" | "Rejected" | "Accepted" | "Active" | "Inactive" | "Open" | "In grace";
+export type StatusWord = "Planned" | "Approved" | "Closed" | "Proposed" | "Revoked" | "Redeemed" | "Rejected" | "Accepted" | "Claimed" | "Funded" | "Refunded" | "Active" | "Inactive" | "Open" | "In grace";
 
 type Tone = "neutral" | "ok" | "warn" | "bad" | "done";
 const STATUS_TONE: Record<StatusWord, Tone> = {
@@ -58,6 +58,9 @@ const STATUS_TONE: Record<StatusWord, Tone> = {
   Open: "ok",
   Redeemed: "ok",
   Accepted: "ok",
+  Claimed: "neutral",
+  Funded: "neutral",
+  Refunded: "done",
   "In grace": "warn",
   Closed: "done",
   Inactive: "done",
@@ -102,7 +105,7 @@ export function PageHeader({ title, lede, children }: { title: string; lede?: Re
   return (
     <header className="mb-8 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
       <div className="min-w-0 max-w-[62ch]">
-        <h1 className="font-display text-[34px] leading-[1.05] text-[var(--ink)]">{title}</h1>
+        <h1 className="text-[20px] font-semibold tracking-[-0.015em] leading-[1.05] text-[var(--ink)]">{title}</h1>
         {lede && <p className="mt-2 text-[15px] leading-relaxed text-[var(--ink-soft)]">{lede}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
@@ -116,7 +119,7 @@ export function Figure({ label, children, note, className }: { label: string; ch
     <div className={cn("min-w-0", className)}>
       <dt className="text-[13px] text-[var(--ink-soft)]">{label}</dt>
       <dd className="mt-1 text-[22px] leading-tight font-medium text-[var(--ink)]">{children}</dd>
-      {note && <dd className="mt-1 text-[12.5px] text-[var(--ink-faint)]">{note}</dd>}
+      {note && <dd className="mt-1 text-[12px] text-[var(--ink-faint)]">{note}</dd>}
     </div>
   );
 }
@@ -156,7 +159,7 @@ export function Mocked({ children }: { children: ReactNode }) {
 export function Predict({ text }: { text: string | null }) {
   if (!text) return null;
   return (
-    <p className="mt-2 flex gap-1.5 text-[12.5px] leading-snug text-[var(--brick)]">
+    <p className="mt-2 flex gap-1.5 text-[12px] leading-snug text-[var(--brick)]">
       <svg viewBox="0 0 10 10" className="mt-[3px] size-2.5 flex-none" aria-hidden="true">
         <path d="M2.4 2.4 7.6 7.6M7.6 2.4 2.4 7.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
       </svg>

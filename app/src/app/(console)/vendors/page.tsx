@@ -44,7 +44,7 @@ function Vendors({ s }: { s: S }) {
 
   return (
     <div>
-      <PageTop title="Vendors" sub="Proposed by a programme manager, approved by a second person in Finance." />
+      <PageTop title="Vendors" sub="Proposed by a manager, approved by Finance." />
 
       <StatStrip>
         <Stat icon={CounterGlyph} label="Approved" value={count("Approved")} hint="can be paid now" live={count("Approved") > 0} />
@@ -52,11 +52,11 @@ function Vendors({ s }: { s: S }) {
           icon={StampGlyph}
           label="Waiting for Finance"
           value={count("Proposed")}
-          hint={count("Proposed") ? "proposed, not yet approved" : "nothing waiting"}
+          hint={count("Proposed") ? "proposed, not approved" : "nothing waiting"}
           onClick={count("Proposed") ? () => setFilter("Proposed") : undefined}
         />
-        <Stat icon={VaultGlyph} label="Paid to vendors" value={formatAmount(paid)} hint="dUSDC, straight from the vault" />
-        <Stat icon={StubGlyph} label="Redemptions" value={redemptions} hint={allMatch ? "events match every vendor counter" : "some events are older than this page"} />
+        <Stat icon={VaultGlyph} label="Paid to vendors" value={formatAmount(paid)} hint="dUSDC" />
+        <Stat icon={StubGlyph} label="Redemptions" value={redemptions} hint={allMatch ? "match on-chain counters" : "some are older than this page"} />
       </StatStrip>
 
       <ActingNote need="Finance" verb="approve vendors" />
@@ -102,7 +102,7 @@ function Vendors({ s }: { s: S }) {
 
       <section className="mt-14 max-w-[680px]">
         <h2 className="text-[15px] font-semibold">Propose a vendor</h2>
-        <p className="mt-1 mb-4 text-[13.5px] text-[var(--ink-soft)]">The Corner Shop is kept off the programme on purpose, so you can watch a payment to it get refused.</p>
+        <p className="mt-1 mb-4 text-[13px] text-[var(--ink-soft)]">Corner Shop stays off on purpose, to show a rejected payment.</p>
         {unlisted.length === 0 ? (
           <p className="text-[14px] text-[var(--ink-soft)]">Every demo vendor has been proposed.</p>
         ) : (
@@ -140,7 +140,7 @@ function VendorRow({ v, s, actor }: { v: VendorState; s: S; actor: ReturnType<ty
         compact
         confirm={{
           title: `Revoke ${PARTY_INFO[v.party].name}?`,
-          body: "Every payment to this vendor is refused from the next transaction. Revocation is final: a revoked vendor cannot be approved again on this programme.",
+          body: "Payments to this vendor are rejected from the next transaction. This is final for this programme.",
           action: "Revoke vendor",
         }}
       />
@@ -190,10 +190,10 @@ function VendorRow({ v, s, actor }: { v: VendorState; s: S; actor: ReturnType<ty
       </tr>
       {rejections.length > 0 && (
         <tr>
-          <td colSpan={6} className="border-b border-[var(--rule)] bg-[#f5efec] px-4 py-2 text-[12.5px]">
+          <td colSpan={6} className="border-b border-[var(--rule)] bg-[#f5efec] px-4 py-2 text-[12px]">
             {rejections.map((r) => (
               <p key={r.signature}>
-                <span className="font-medium text-[var(--brick)]">Refused:</span> {r.actor ? partyName(s, r.actor) : "Someone"} tried to approve. {explain(r.error)}{" "}
+                <span className="font-medium text-[var(--brick)]">Rejected:</span> {r.actor ? partyName(s, r.actor) : "Someone"} tried to approve. {explain(r.error)}{" "}
                 <TxLink sig={r.signature} className="text-[var(--brick)]">
                   Tx
                 </TxLink>

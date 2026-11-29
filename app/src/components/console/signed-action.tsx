@@ -77,8 +77,8 @@ export function SignedAction({
       {warn && compact ? (
         <Tooltip>
           <TooltipTrigger asChild>{button}</TooltipTrigger>
-          <TooltipContent side="left" className="max-w-[280px] text-[12.5px] leading-snug">
-            {warn} It will still be sent, so you can see the refusal on-chain.
+          <TooltipContent side="left" className="max-w-[280px] text-[12px] leading-snug">
+            {warn} Sent anyway, so the rejection lands on-chain.
           </TooltipContent>
         </Tooltip>
       ) : (
@@ -90,10 +90,10 @@ export function SignedAction({
         <Dialog open={asking} onOpenChange={setAsking}>
           <DialogContent className="bg-[var(--sheet)] sm:max-w-md">
             <DialogHeader>
-              <DialogTitle className="font-display text-[24px] font-normal">{confirm.title}</DialogTitle>
+              <DialogTitle className="text-[20px] font-semibold tracking-[-0.015em]">{confirm.title}</DialogTitle>
               <DialogDescription className="text-[14px] leading-relaxed text-[var(--ink-soft)]">{confirm.body}</DialogDescription>
             </DialogHeader>
-            <p className="text-[13px] text-[var(--ink-soft)]">Signed by {PARTY_INFO[actor].name}. This is recorded on-chain and cannot be undone.</p>
+            <p className="text-[13px] text-[var(--ink-soft)]">Signed by {PARTY_INFO[actor].name}. Recorded on-chain and final.</p>
             <DialogFooter>
               <DialogClose asChild>
                 <Button variant="ghost" autoFocus>
@@ -125,21 +125,18 @@ export function SignedAction({
 export function ActingNote({ need, verb }: { need: string; verb: string }) {
   const { state, actor } = useChain();
   if (!state) return null;
-  const me = state.staff.find((s) => s.party === actor);
-  const role = actor === "admin" ? "Org admin" : (me?.role ?? "no role");
+  const me = state.staff.find((x) => x.party === actor);
+  const role = actor === "admin" ? "Org admin" : (me?.role ?? "No role");
   const ok = me?.active && me.role === need;
+  const who = need === "Finance" ? "Finance" : `a ${need.toLowerCase()}`;
   return (
-    <p className="mb-4 flex flex-wrap items-baseline gap-x-1.5 text-[13px] text-[var(--ink-soft)]">
+    <p className="mb-5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-[var(--sheet)] px-4 py-2.5 text-[13px] text-[var(--ink-soft)]">
+      <span className="font-medium text-[var(--ink)]">{PARTY_INFO[actor].name}</span>
       <span>
-        Signing as <span className="font-medium text-[var(--ink)]">{PARTY_INFO[actor].name}</span> ({role}{me?.role && !me.active ? ", revoked" : ""}).
+        · {role}
+        {me?.role && !me.active ? ", revoked" : ""}
       </span>
-      {ok ? (
-        <span>You can {verb} here.</span>
-      ) : (
-        <span className="text-[var(--brick)]">
-          Only {need === "Finance" ? "someone in Finance" : `a ${need.toLowerCase()}`} can {verb}. The buttons still send, so you can watch the program refuse.
-        </span>
-      )}
+      <span className={ok ? "" : "text-[var(--brick)]"}>{ok ? `· can ${verb}` : `· only ${who} can ${verb}. Try it to see the rejection.`}</span>
     </p>
   );
 }

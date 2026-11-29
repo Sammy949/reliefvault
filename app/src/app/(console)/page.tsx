@@ -9,7 +9,8 @@ import { AnimatedAmount } from "@/components/rv/animated-amount";
 import { CounterGlyph, PassGlyph, StubGlyph, VaultGlyph, StampGlyph } from "@/components/rv/glyphs";
 import { PageTop, Stat, StatStrip } from "@/components/rv/patterns";
 import { Amount, Arrow, Empty, Section, Status } from "@/components/rv/primitives";
-import { Stub, dateTime } from "@/components/rv/stub";
+import { ActivityTable, toActivity, type Activity } from "@/components/rv/activity";
+import { dateTime } from "@/lib/time";
 import { vendorSummary } from "@/lib/client/csv";
 import { useChain } from "@/lib/client/chain";
 import { duration, liveCycle, phase } from "@/lib/cycles";
@@ -40,7 +41,11 @@ function Overview({ s }: { s: S }) {
   const { actor } = useChain();
   const p = s.program;
   const live = liveCycle(s.cycles, p, s.now);
-  const recent = s.ledger.filter((e) => e.kind === "redeemed" || e.kind === "rejected").slice(0, 4);
+  const recent = s.ledger
+    .filter((e) => e.kind === "redeemed" || e.kind === "rejected" || e.kind === "claimed")
+    .slice(0, 5)
+    .map((e) => toActivity(s, e))
+    .filter((a): a is Activity => a !== null);
   const approvedVendors = s.vendors.filter((v) => v.status === "Approved").length;
   const first = PARTY_INFO[actor].name.split(" ")[0];
   const ph = live ? phase(live, p, s.now) : null;
@@ -51,8 +56,8 @@ function Overview({ s }: { s: S }) {
         title={`${greeting(s.now)}, ${first}`}
         sub={
           live
-            ? `Cycle ${live.index} is ${ph === "In grace" ? "in its grace window" : "open"}: ${duration((ph === "In grace" ? live.closesTs + p.grace : live.closesTs) - s.now)} left. Leftover money can only return to the donor.`
-            : `No cycle is open. Programme runs until ${dateTime(p.endTs)}; leftover money can only return to the donor.`
+            ? `Cycle ${live.index} ${ph === "In grace" ? "is in grace" : "is open"} · ${duration((ph === "In grace" ? live.closesTs + p.grace : live.closesTs) - s.now)} left`
+            : `No cycle open · programme runs to ${dateTime(p.endTs)}`
         }
       />
 
@@ -64,9 +69,9 @@ function Overview({ s }: { s: S }) {
           icon={PassGlyph}
           label={live ? `Claimed cycle ${live.index}` : "Recipients"}
           value={live ? `${live.claimCount} / ${p.activeRecipients}` : p.activeRecipients}
-          hint={live ? "one claim per person" : "active"}
+          hint={live ? undefined : "active"}
         />
-        <Stat icon={StampGlyph} label="Refused on-chain" value={s.ledger.filter((e) => e.kind === "rejected").length} hint="kept on the record" />
+        <Stat icon={StampGlyph} label="Rejected" value={s.ledger.filter((e) => e.kind === "rejected").length} />
       </StatStrip>
 
       <div className="grid gap-5 md:grid-cols-3">
@@ -76,28 +81,26 @@ function Overview({ s }: { s: S }) {
       </div>
 
       <div className="mt-12 grid items-start gap-12 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <Section title="Latest at the counter" aside={<Link href="/ledger" className="hover:text-[var(--ink)]">Full ledger</Link>}>
+        <Section title="Latest activity" aside={<Link href="/ledger" className="hover:text-[var(--ink)]">Full ledger</Link>}>
           {recent.length === 0 ? (
             BigInt(p.totals.redeemed) > 0n ? (
-              <Empty title="Older than this page reads">
-                Vendors have been paid <Amount raw={p.totals.redeemed} /> in total, but those payments are older than the recent history this page loads.
+              <Empty title="Older payments">
+                <Amount raw={p.totals.redeemed} /> paid so far; those payments are older than this page loads.
               </Empty>
             ) : (
-              <Empty title="No redemptions yet">When a recipient pays an approved vendor, the voucher and its payment appear here as one stub.</Empty>
+              <Empty title="No redemptions yet">Claims and payments show here.</Empty>
             )
           ) : (
-            <div className="ledger">
-              {recent.map((e) => (
-                <Stub key={`${e.signature}-${e.kind}`} e={e} s={s} />
-              ))}
+            <div className="rounded-xl bg-[var(--sheet)]/60 px-1 py-1">
+              <ActivityTable rows={recent} compact />
             </div>
           )}
         </Section>
         <Section title="Issued and paid, by cycle" aside={<Link href="/cycles" className="hover:text-[var(--ink)]">All cycles</Link>}>
           {s.cycles.length === 0 || s.cycles.every((c) => c.totalIssued === "0") ? (
-            <Empty title="Nothing issued yet">The chart fills in as recipients claim and spend.</Empty>
+            <Empty title="Nothing issued yet">Fills in as recipients claim and spend.</Empty>
           ) : (
-            <div className="rounded-2xl bg-[var(--sheet)] p-4">
+            <div className="rounded-xl bg-[var(--sheet)] p-4">
               <ChartContainer config={chartConfig} className="aspect-auto h-60 w-full">
                 <BarChart data={s.cycles.map((c) => ({ cycle: `Cycle ${c.index}`, issued: toNum(c.totalIssued), redeemed: toNum(c.totalRedeemed) }))} margin={{ left: 0, right: 8, top: 8 }} barGap={3}>
                   <CartesianGrid vertical={false} stroke="var(--rule)" />
@@ -123,8 +126,8 @@ function ActionCard({ tile, preview, title, body, href, cta }: { tile: string; p
       <div className={`relative grid h-56 place-items-center overflow-hidden rounded-xl px-6 ${tile}`}>{preview}</div>
       <div className="flex flex-1 flex-col px-3 pt-4 pb-3">
         <h2 className="text-[16px] font-semibold">{title}</h2>
-        <p className="mt-1 flex-1 text-[13.5px] leading-relaxed text-[var(--ink-soft)]">{body}</p>
-        <Link href={href} className="mt-4 inline-flex items-center gap-1.5 self-start text-[13.5px] font-medium text-[var(--ink)] hover:text-[var(--forest)]">
+        <p className="mt-1 flex-1 text-[13px] leading-relaxed text-[var(--ink-soft)]">{body}</p>
+        <Link href={href} className="mt-4 inline-flex items-center gap-1.5 self-start text-[13px] font-medium text-[var(--ink)] hover:text-[var(--forest)]">
           {cta} <Arrow />
         </Link>
       </div>
@@ -150,7 +153,7 @@ function ApprovalCard({ s }: { s: S }) {
         c ? (
           <Mini>
             <div className="flex items-center justify-between">
-              <span className="font-display text-[17px] leading-none">Cycle {c.index}</span>
+              <span className="text-[15px] font-semibold tracking-[-0.01em] leading-none">Cycle {c.index}</span>
               <Status word={c.status} />
             </div>
             <p className="mt-1.5 text-[var(--ink-soft)]">
@@ -158,11 +161,11 @@ function ApprovalCard({ s }: { s: S }) {
             </p>
             <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg bg-[var(--sheet)] p-2">
               <div>
-                <p className="text-[10.5px] text-[var(--ink-soft)]">Planned by</p>
+                <p className="text-[11px] text-[var(--ink-soft)]">Planned by</p>
                 <p className="truncate font-medium">{partyName(s, c.plannedBy)}</p>
               </div>
               <div>
-                <p className="text-[10.5px] text-[var(--ink-soft)]">Approved by</p>
+                <p className="text-[11px] text-[var(--ink-soft)]">Approved by</p>
                 <p className="truncate font-medium">{c.approvedBy ? partyName(s, c.approvedBy) : "Awaiting"}</p>
               </div>
             </div>
@@ -175,12 +178,12 @@ function ApprovalCard({ s }: { s: S }) {
       body={
         planned
           ? isFinance
-            ? `${partyName(s, planned.plannedBy)} planned it. You can approve because you didn't.`
-            : "The person who planned it can't approve it. A second person in Finance must sign."
-          : "A programme manager sets the entitlement and window; Finance approves before anyone can claim."
+            ? `${partyName(s, planned.plannedBy)} planned it, so you can approve.`
+            : `${partyName(s, planned.plannedBy)} planned it, so someone in Finance must approve.`
+          : "Set the amount and window; Finance approves."
       }
       href="/cycles"
-      cta={planned ? "Open the cycle" : "Plan a cycle"}
+      cta={planned ? "Open cycle" : "Plan a cycle"}
     />
   );
 }
@@ -192,32 +195,30 @@ function CounterCard({ s }: { s: S }) {
       tile="bg-[linear-gradient(150deg,#ead9c9,#f5eee6_70%)]"
       preview={
         last ? (
-          <Mini className="!p-0">
-            <div className="px-3.5 pt-3 pb-2.5">
-              <p className="text-[10.5px] text-[var(--ink-soft)]">Voucher · cycle {last.cycle}</p>
-              <div className="flex items-baseline justify-between">
-                <span className="font-semibold">{partyName(s, last.recipient)}</span>
-                <span className="tabular-nums">{formatAmount(last.amount)}</span>
-              </div>
+          <Mini>
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] text-[var(--ink-soft)]">Payment · cycle {last.cycle}</span>
+              <Status word="Redeemed" />
             </div>
-            <div className="border-t border-dashed border-[var(--ink-faint)]/50 bg-[rgba(46,90,68,0.06)] px-3.5 pt-2.5 pb-3">
-              <p className="text-[10.5px] text-[var(--forest)]">Paid</p>
-              <div className="flex items-baseline justify-between">
-                <span className="truncate font-semibold">{partyName(s, last.vendor)}</span>
-                <span className="tabular-nums">
-                  {formatAmount(last.amount)} <span className="text-[var(--ink-soft)]">dUSDC</span>
-                </span>
-              </div>
+            <p className="mt-2 text-[24px] leading-none font-semibold tracking-[-0.02em] tabular-nums">
+              {formatAmount(last.amount)} <span className="text-[12px] font-normal text-[var(--ink-soft)]">dUSDC</span>
+            </p>
+            <div className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-[var(--sheet)] px-2.5 py-2">
+              <span className="truncate font-medium">{partyName(s, last.recipient)}</span>
+              <svg viewBox="0 0 16 16" className="size-3.5 flex-none text-[var(--ink-soft)]" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 8h10M9.5 4.5 13 8l-3.5 3.5" />
+              </svg>
+              <span className="truncate font-medium">{partyName(s, last.vendor)}</span>
             </div>
           </Mini>
         ) : (
-          <Mini>No payments yet. The first one lands here.</Mini>
+          <Mini>No payments yet.</Mini>
         )
       }
-      title="Pay a vendor at the counter"
-      body="The pharmacy scans a pass, the recipient approves, and the vault pays the vendor in the same transaction."
+      title="Pay a vendor"
+      body="Scan a pass, confirm, and the vault pays the vendor in one transaction."
       href="/vendor"
-      cta="Open the vendor app"
+      cta="Open vendor app"
     />
   );
 }
@@ -229,9 +230,9 @@ function ReconcileCard({ s }: { s: S }) {
       tile="bg-[linear-gradient(150deg,#d3dde2,#eef2f1_70%)]"
       preview={
         <Mini>
-          <p className="text-[10.5px] text-[var(--ink-soft)]">Reconciliation</p>
+          <p className="text-[11px] text-[var(--ink-soft)]">Reconciliation</p>
           {summary.length === 0 ? (
-            <p className="mt-1.5">Nothing to reconcile yet.</p>
+            <p className="mt-1.5">Nothing yet.</p>
           ) : (
             <ul className="mt-1.5 divide-y divide-[var(--rule)]">
               {summary.slice(0, 3).map((v) => (
@@ -250,9 +251,9 @@ function ReconcileCard({ s }: { s: S }) {
         </Mini>
       }
       title="Reconcile and export"
-      body="Every payment sums to the counter the program keeps. Export the cycle as CSV, one row per transaction."
+      body="Payments match the program's own counters. Export as CSV."
       href="/ledger"
-      cta="Open the ledger"
+      cta="Open ledger"
     />
   );
 }

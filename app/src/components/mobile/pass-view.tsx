@@ -7,7 +7,7 @@ import { partyName } from "@/lib/explain";
 import { formatAmount, short, TOKEN_SYMBOL } from "@/lib/config";
 import { PARTY_INFO, RECIPIENTS, isRecipient, type RecipientParty } from "@/lib/parties";
 import { Empty, Status, TxLink } from "@/components/rv/primitives";
-import { dateTime } from "@/components/rv/stub";
+import { dateTime } from "@/lib/time";
 import { Button } from "@/components/ui/button";
 import { Gate, Qr, fmtDate, recipientView, type Live } from "./shared";
 
@@ -17,7 +17,7 @@ export function PassView({ who }: { who: string }) {
   if (!isRecipient(who)) {
     return (
       <main className="mx-auto max-w-[440px] px-4 py-10">
-        <h1 className="font-display text-[30px] leading-tight">No such pass</h1>
+        <h1 className="text-[20px] font-semibold tracking-[-0.015em] leading-tight">No such pass</h1>
         <p className="mt-2 text-[14px] text-[var(--ink-soft)]">There is no pass for &ldquo;{who}&rdquo;. Try one of these.</p>
         <Switcher current={null} />
       </main>
@@ -61,12 +61,12 @@ function Pass({ s, who }: { s: Live; who: RecipientParty }) {
     <>
       <div className="print:hidden">
         <p className="text-[13px] text-[var(--ink-soft)]">ReliefVault · recipient pass</p>
-        <h1 className="font-display text-[34px] leading-tight">{name}</h1>
+        <h1 className="text-[20px] font-semibold tracking-[-0.015em] leading-tight">{name}</h1>
         <p className="mt-1 text-[14px]">{v.rec ? <Status word={v.rec.active ? "Active" : "Inactive"} /> : <span className="text-[var(--brick)]">Not enrolled in this programme</span>}</p>
 
         <div className="mt-4 rounded-md bg-[var(--sheet)] px-4 py-4">
           <p className="text-[13px] text-[var(--ink-soft)]">Voucher balance</p>
-          <p className="font-display text-[52px] leading-none tabular-nums">
+          <p className="text-[40px] font-semibold tracking-[-0.03em] leading-none tabular-nums">
             {formatAmount(v.balance)} <span className="font-sans text-[16px] text-[var(--ink-soft)]">{TOKEN_SYMBOL}</span>
           </p>
           <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-[14px]">
@@ -104,7 +104,7 @@ function Pass({ s, who }: { s: Live; who: RecipientParty }) {
             <Button variant="outline" className="mt-1 h-12 w-full" disabled={pending !== null} onClick={() => claim(retryIndex)}>
               Try to claim again
             </Button>
-            <p className="mt-1 text-[12.5px] text-[var(--ink-faint)]">The chain should reject this. One claim per person per cycle.</p>
+            <p className="mt-1 text-[12px] text-[var(--ink-faint)]">The program will reject it: one claim per cycle.</p>
           </div>
         )}
 
@@ -120,13 +120,13 @@ function Pass({ s, who }: { s: Live; who: RecipientParty }) {
                     <li key={e.signature} className="flex items-center justify-between gap-3 px-4 py-3 text-[14px]">
                       <div className="min-w-0">
                         <p className="truncate font-medium">{partyName(s, e.vendor)}</p>
-                        <p className="text-[12.5px] text-[var(--ink-soft)] tabular-nums">{dateTime(e.time)}</p>
+                        <p className="text-[12px] text-[var(--ink-soft)] tabular-nums">{dateTime(e.time)}</p>
                       </div>
                       <div className="text-right">
                         <p className="tabular-nums font-medium">
                           {formatAmount(e.amount)} <span className="text-[0.8em] font-normal text-[var(--ink-soft)]">{TOKEN_SYMBOL}</span>
                         </p>
-                        <p className="text-[12.5px]">
+                        <p className="text-[12px]">
                           <TxLink sig={e.signature} />
                         </p>
                       </div>
@@ -140,11 +140,11 @@ function Pass({ s, who }: { s: Live; who: RecipientParty }) {
         <section className="mt-8">
           <h2 className="mb-2 text-[15px] font-semibold">Show this at the counter</h2>
           {v.wallet && <Qr value={v.wallet} label={`QR code for ${name}'s pass`} className="mx-auto block w-full max-w-[320px] rounded-md" />}
-          <p className="mt-2 text-center font-mono text-[12.5px] text-[var(--ink-soft)] break-all">{v.wallet}</p>
+          <p className="mt-2 text-center font-mono text-[12px] text-[var(--ink-soft)] break-all">{v.wallet}</p>
           <Button variant="outline" className="mt-4 h-12 w-full" onClick={() => window.print()}>
             Print card
           </Button>
-          <p className="mt-3 text-[12.5px] leading-snug text-[var(--ink-faint)]">{NOTE}</p>
+          <p className="mt-3 text-[12px] leading-snug text-[var(--ink-faint)]">{NOTE}</p>
         </section>
 
         <Switcher current={who} />

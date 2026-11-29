@@ -6,7 +6,7 @@ import { partyName } from "@/lib/explain";
 import { formatAmount, toRaw, TOKEN_SYMBOL } from "@/lib/config";
 import { PARTY_INFO, RECIPIENTS, VENDORS, type RecipientParty, type VendorParty } from "@/lib/parties";
 import { Amount, Empty, Mocked, TxLink } from "@/components/rv/primitives";
-import { Stub, dateTime } from "@/components/rv/stub";
+import { dateTime } from "@/lib/time";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Gate, fmtDate, recipientView, walletOf, type Live } from "./shared";
@@ -73,7 +73,7 @@ function Header({ s, vendor, onVendor }: { s: Live; vendor: VendorParty; onVendo
   return (
     <header className="px-4 pt-5">
       <p className="text-[13px] text-[var(--ink-soft)]">ReliefVault · counter</p>
-      <h1 className="font-display text-[28px] leading-tight">{PARTY_INFO[vendor].name}</h1>
+      <h1 className="text-[20px] font-semibold tracking-[-0.015em] leading-tight">{PARTY_INFO[vendor].name}</h1>
       <div role="radiogroup" aria-label="Switch counter" className="mt-3 grid grid-cols-3 gap-2">
         {VENDORS.map((v) => {
           const on = v === vendor;
@@ -90,7 +90,7 @@ function Header({ s, vendor, onVendor }: { s: Live; vendor: VendorParty; onVendo
               )}
             >
               <span className="w-full truncate text-[13px] font-medium">{SHORT[v]}</span>
-              <span className={cn("w-full truncate text-[11.5px]", on ? "text-[var(--sheet)]/80" : "text-[var(--ink-soft)]")}>{vendorLabel(s, v)}</span>
+              <span className={cn("w-full truncate text-[12px]", on ? "text-[var(--sheet)]/80" : "text-[var(--ink-soft)]")}>{vendorLabel(s, v)}</span>
             </button>
           );
         })}
@@ -141,7 +141,7 @@ function Redeem({ s, vendor }: { s: Live; vendor: VendorParty }) {
       >
         <div className="rounded-md bg-[var(--sheet)] px-4 py-4">
           <p className="text-[13px] text-[var(--ink-soft)]">Voucher balance</p>
-          <p className="font-display text-[44px] leading-none tabular-nums">
+          <p className="text-[40px] font-semibold tracking-[-0.03em] leading-none tabular-nums">
             {formatAmount(v.balance)} <span className="font-sans text-[16px] text-[var(--ink-soft)]">{TOKEN_SYMBOL}</span>
           </p>
           <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-[14px]">
@@ -161,9 +161,9 @@ function Redeem({ s, vendor }: { s: Live; vendor: VendorParty }) {
         </div>
         <div className="mt-3 space-y-1.5 text-[14px]">
           {!v.rec && <Problem>Not enrolled in this programme.</Problem>}
-          {v.rec && !v.rec.active && <Problem>Deactivated. The chain will refuse payment.</Problem>}
+          {v.rec && !v.rec.active && <Problem>Deactivated. The program will reject payment.</Problem>}
           {v.rec && v.balance === 0n && <Problem>No voucher to spend. Claim a cycle on the pass first.</Problem>}
-          {v.lapsed && v.balance > 0n && <Problem>This voucher lapsed. The chain will refuse payment.</Problem>}
+          {v.lapsed && v.balance > 0n && <Problem>This voucher expired. The program will reject payment.</Problem>}
           {(!v.rec || v.balance === 0n || v.lapsed) && <p className="text-[var(--ink-soft)]">You can still try. The chain decides.</p>}
         </div>
       </Screen>
@@ -185,7 +185,7 @@ function Redeem({ s, vendor }: { s: Live; vendor: VendorParty }) {
         }
       >
         <div className="text-center" aria-live="polite">
-          <p className="font-display text-[56px] leading-none tabular-nums">{amount || "0"}</p>
+          <p className="text-[48px] font-semibold tracking-[-0.03em] leading-none tabular-nums">{amount || "0"}</p>
           <p className="mt-1 text-[14px] text-[var(--ink-soft)]">
             of {formatAmount(v.balance)} {TOKEN_SYMBOL} on the voucher
           </p>
@@ -224,7 +224,7 @@ function Redeem({ s, vendor }: { s: Live; vendor: VendorParty }) {
         }
       >
         <div className="rounded-md bg-[var(--sheet)] px-4 py-4">
-          <p className="font-display text-[44px] leading-none tabular-nums">
+          <p className="text-[40px] font-semibold tracking-[-0.03em] leading-none tabular-nums">
             {amount} <span className="font-sans text-[16px] text-[var(--ink-soft)]">{TOKEN_SYMBOL}</span>
           </p>
           <dl className="mt-4 space-y-2 text-[14px]">
@@ -257,46 +257,41 @@ function Redeem({ s, vendor }: { s: Live; vendor: VendorParty }) {
         </Button>
       }
     >
-      {r.ok ? (
-        <Stub
-          s={s}
-          e={{
-            kind: "redeemed",
-            signature: r.signature as never,
-            time: s.now,
-            vendor: walletOf(s, vendor) ?? "",
-            recipient: walletOf(s, who) ?? "",
-            amount: toRaw(result.amount).toString(),
-            cycle: result.cycle,
-          }}
-        />
-      ) : (
-        <article className="stub void">
-          <div className="stub-half">
-            <p className="stub-kind">Redeem attempt</p>
-            <div className="stub-main">
-              <span className="stub-who">{PARTY_INFO[who].name}</span>
-              <span className="stub-amt">{result.amount}</span>
-            </div>
-            <div className="stub-meta">{PARTY_INFO[vendor].name}</div>
+      <div className={cn("rounded-xl p-4", r.ok ? "bg-[var(--sheet)]" : "bg-[var(--brick-tint)]/60")}>
+        <p className="text-[40px] leading-none font-semibold tracking-[-0.03em] tabular-nums">
+          {result.amount} <span className="text-[15px] font-normal text-[var(--ink-soft)]">{TOKEN_SYMBOL}</span>
+        </p>
+        <dl className="mt-4 space-y-2 text-[14px]">
+          <div className="flex justify-between gap-4">
+            <dt className="text-[var(--ink-soft)]">From</dt>
+            <dd className="font-medium">{PARTY_INFO[who].name}</dd>
           </div>
-          <div className="stub-half">
-            <p className="stub-kind counter">{r.rejected ? "Rejected" : "Not sent"}</p>
-            <div className="stub-meta mt-0">{r.reason}</div>
-            <div className="stub-meta">
-              {r.signature ? (
-                <TxLink sig={r.signature} className="text-[var(--brick)]">
-                  Failed transaction
-                </TxLink>
-              ) : r.explorer ? (
-                <a href={r.explorer} target="_blank" rel="noreferrer" className="font-medium text-[var(--brick)] underline">
-                  Failed transaction
-                </a>
-              ) : null}
-            </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-[var(--ink-soft)]">To</dt>
+            <dd className="font-medium">{PARTY_INFO[vendor].name}</dd>
           </div>
-        </article>
-      )}
+          {r.ok && (
+            <div className="flex justify-between gap-4">
+              <dt className="text-[var(--ink-soft)]">Voucher</dt>
+              <dd className="font-medium">Cycle {result.cycle}</dd>
+            </div>
+          )}
+        </dl>
+        {!r.ok && <p className="mt-4 text-[14px] text-[var(--brick)]">{r.reason}</p>}
+        <div className="mt-4 border-t border-[var(--rule)] pt-3 text-[13px]">
+          {r.signature ? (
+            <TxLink sig={r.signature} className={r.ok ? "" : "text-[var(--brick)]"}>
+              {r.ok ? "View payment" : "View failed transaction"}
+            </TxLink>
+          ) : r.explorer ? (
+            <a href={r.explorer} target="_blank" rel="noreferrer" className="font-medium text-[var(--brick)] underline">
+              View failed transaction
+            </a>
+          ) : (
+            <span className="text-[var(--ink-soft)]">Not sent.</span>
+          )}
+        </div>
+      </div>
       {r.ok && (
         <p className="mt-3 text-[14px] text-[var(--ink-soft)]">
           {formatAmount(toRaw(result.amount))} {TOKEN_SYMBOL} moved from the vault to {PARTY_INFO[vendor].name}. <TxLink sig={r.signature}>View transaction</TxLink>
@@ -340,7 +335,7 @@ function Screen({
             </svg>
           </button>
         )}
-        <h2 className={cn("font-display text-[30px] leading-tight", titleTone === "ok" && "text-[var(--forest)]", titleTone === "bad" && "text-[var(--brick)]")}>{title}</h2>
+        <h2 className={cn("text-[20px] font-semibold tracking-[-0.015em] leading-tight", titleTone === "ok" && "text-[var(--forest)]", titleTone === "bad" && "text-[var(--brick)]")}>{title}</h2>
       </div>
       <div className="flex-1">{children}</div>
       {footer && <div className="mt-6">{footer}</div>}
@@ -466,7 +461,7 @@ function Scan({ s, onPick }: { s: Live; onPick: (w: RecipientParty) => void }) {
 
   return (
     <section className="flex flex-1 flex-col">
-      <h2 className="font-display text-[30px] leading-tight">Scan recipient&apos;s pass</h2>
+      <h2 className="text-[20px] font-semibold tracking-[-0.015em] leading-tight">Scan recipient&apos;s pass</h2>
       {scanning ? (
         <div className="mt-4 overflow-hidden rounded-md bg-[var(--ink)]">
           <video ref={video} muted playsInline aria-label="Camera view" className="aspect-square w-full object-cover" />
@@ -480,7 +475,7 @@ function Scan({ s, onPick }: { s: Live; onPick: (w: RecipientParty) => void }) {
           <svg viewBox="0 0 48 48" className="size-14 text-[var(--ink-soft)]" aria-hidden="true">
             <path d="M6 16V8a2 2 0 0 1 2-2h8M32 6h8a2 2 0 0 1 2 2v8M42 32v8a2 2 0 0 1-2 2h-8M16 42H8a2 2 0 0 1-2-2v-8M14 24h20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
           </svg>
-          <span className="text-[17px] font-medium">Tap to scan</span>
+          <span className="text-[16px] font-medium">Tap to scan</span>
           <span className="text-[13px] text-[var(--ink-soft)]">Uses the camera on this phone</span>
         </button>
       )}
@@ -554,11 +549,11 @@ function Payouts({ s, vendor }: { s: Live; vendor: VendorParty }) {
   const rows = s.ledger.filter((e) => e.kind === "redeemed" && e.vendor === wallet);
   return (
     <section>
-      <h2 className="font-display text-[30px] leading-tight">Payouts</h2>
+      <h2 className="text-[20px] font-semibold tracking-[-0.015em] leading-tight">Payouts</h2>
       <div className="mt-3 rounded-md bg-[var(--sheet)] px-4 py-4">
         <p className="text-[13px] text-[var(--ink-soft)]">Paid to {PARTY_INFO[vendor].name}</p>
-        <p className="font-display text-[44px] leading-none">
-          <Amount raw={rec?.totalRedeemed ?? "0"} className="font-display" unit={false} />
+        <p className="text-[40px] font-semibold tracking-[-0.03em] leading-none">
+          <Amount raw={rec?.totalRedeemed ?? "0"} className="font-semibold" unit={false} />
           <span className="ml-1.5 font-sans text-[16px] text-[var(--ink-soft)]">{TOKEN_SYMBOL}</span>
         </p>
         <p className="mt-2 text-[14px] text-[var(--ink-soft)]">
@@ -576,11 +571,11 @@ function Payouts({ s, vendor }: { s: Live; vendor: VendorParty }) {
                 <li key={e.signature} className="flex items-center justify-between gap-3 px-4 py-3 text-[14px]">
                   <div className="min-w-0">
                     <p className="truncate font-medium">{partyName(s, e.recipient)}</p>
-                    <p className="text-[12.5px] text-[var(--ink-soft)] tabular-nums">{dateTime(e.time)}</p>
+                    <p className="text-[12px] text-[var(--ink-soft)] tabular-nums">{dateTime(e.time)}</p>
                   </div>
                   <div className="text-right">
                     <Amount raw={e.amount} className="font-medium" />
-                    <p className="text-[12.5px]">
+                    <p className="text-[12px]">
                       <TxLink sig={e.signature} />
                     </p>
                   </div>
@@ -602,11 +597,11 @@ function CashOut({ s, vendor }: { s: Live; vendor: VendorParty }) {
   const [done, setDone] = useState(false);
   return (
     <section>
-      <h2 className="font-display text-[30px] leading-tight">Cash out</h2>
+      <h2 className="text-[20px] font-semibold tracking-[-0.015em] leading-tight">Cash out</h2>
       <div className="mt-3 rounded-md bg-[var(--sheet)] px-4 py-4">
         <p className="text-[13px] text-[var(--ink-soft)]">Balance</p>
-        <p className="font-display text-[44px] leading-none">
-          <Amount raw={bal} className="font-display" unit={false} />
+        <p className="text-[40px] font-semibold tracking-[-0.03em] leading-none">
+          <Amount raw={bal} className="font-semibold" unit={false} />
           <span className="ml-1.5 font-sans text-[16px] text-[var(--ink-soft)]">{TOKEN_SYMBOL}</span>
         </p>
       </div>

@@ -11,7 +11,7 @@ import { Amount, Predict, Status, TxLink, type StatusWord } from "@/components/r
 import { CycleGlyph, StampGlyph, StubGlyph, VaultGlyph } from "@/components/rv/glyphs";
 import { PageTop, Stat, StatStrip } from "@/components/rv/patterns";
 import { formatAmount } from "@/lib/config";
-import { dateTime } from "@/components/rv/stub";
+import { dateTime } from "@/lib/time";
 import { useChain } from "@/lib/client/chain";
 import { phase, windowText, type Phase } from "@/lib/cycles";
 import { explain, partyName, predict } from "@/lib/explain";
@@ -33,15 +33,15 @@ const COLUMNS: { status: CycleState["status"]; title: string; note: string }[] =
 function Board({ s }: { s: S }) {
   return (
     <div>
-      <PageTop title="Cycles" sub="Planned by a programme manager, approved by Finance. The planner can never approve.">
+      <PageTop title="Cycles" sub="Planned by a manager, approved by Finance.">
         <PlanCycleSheet s={s} />
       </PageTop>
 
       <StatStrip>
-        <Stat icon={StampGlyph} label="Waiting for Finance" value={s.cycles.filter((c) => c.status === "Planned").length} hint="planned, not yet approved" live={s.cycles.some((c) => c.status === "Planned")} />
+        <Stat icon={StampGlyph} label="Waiting for Finance" value={s.cycles.filter((c) => c.status === "Planned").length} hint="planned, not approved" live={s.cycles.some((c) => c.status === "Planned")} />
         <Stat icon={CycleGlyph} label="Open now" value={s.cycles.filter((c) => ["Open", "In grace"].includes(phase(c, s.program, s.now))).length} hint="recipients can claim" />
         <Stat icon={VaultGlyph} label="Issued" value={formatAmount(s.cycles.reduce((a, c) => a + BigInt(c.totalIssued), 0n))} hint="dUSDC across all cycles" />
-        <Stat icon={StubGlyph} label="Lapsed to the vault" value={formatAmount(s.cycles.reduce((a, c) => a + BigInt(c.released), 0n))} hint="unspent vouchers released" />
+        <Stat icon={StubGlyph} label="Lapsed to the vault" value={formatAmount(s.cycles.reduce((a, c) => a + BigInt(c.released), 0n))} hint="unspent vouchers" />
       </StatStrip>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -55,7 +55,7 @@ function Board({ s }: { s: S }) {
                 </h2>
                 <span className="text-[13px] tabular-nums text-[var(--ink-soft)]">{cycles.length}</span>
               </div>
-              <p className="mb-4 text-[12.5px] text-[var(--ink-soft)]">{col.note}</p>
+              <p className="mb-4 text-[12px] text-[var(--ink-soft)]">{col.note}</p>
               <div className="grid gap-4">
                 {cycles.length === 0 ? (
                   <p className="rounded-md border border-dashed border-[var(--rule)] px-4 py-6 text-center text-[13px] text-[var(--ink-faint)]">None</p>
@@ -96,17 +96,17 @@ function CycleCard({ c, s }: { c: CycleState; s: S }) {
     <article className="overflow-hidden rounded-xl bg-[var(--sheet)]">
       <div className="px-5 pt-4 pb-4">
         <div className="flex items-baseline justify-between gap-3">
-          <h3 className="font-display text-[24px] leading-none">Cycle {c.index}</h3>
+          <h3 className="text-[16px] leading-none font-semibold">Cycle {c.index}</h3>
           {live ? <Status word={live} /> : ph === "Scheduled" ? <span className="text-[13px] text-[var(--ink-soft)]">Opens {dateTime(c.opensTs)}</span> : ph === "Ended" ? <span className="text-[13px] text-[var(--ink-soft)]">Window ended</span> : null}
         </div>
         <p className="mt-2 text-[14px]">
           <Amount raw={c.entitlement} className="font-medium" /> <span className="text-[var(--ink-soft)]">per recipient</span>
         </p>
-        <p className="mt-0.5 text-[12.5px] text-[var(--ink-soft)]">{windowText(c, p)}</p>
+        <p className="mt-0.5 text-[12px] text-[var(--ink-soft)]">{windowText(c, p)}</p>
 
         {c.status !== "Planned" && (
           <div className="mt-4">
-            <div className="flex justify-between text-[12.5px] text-[var(--ink-soft)]">
+            <div className="flex justify-between text-[12px] text-[var(--ink-soft)]">
               <span>
                 <span className="tabular-nums">{c.claimCount}</span> claimed · <span className="tabular-nums">{c.redemptionCount}</span> redemptions
               </span>
@@ -156,7 +156,7 @@ function CycleCard({ c, s }: { c: CycleState; s: S }) {
       </div>
 
       {rejections.length > 0 && (
-        <ul className="border-t border-[var(--rule)] bg-[#f5efec] px-5 py-3 text-[12.5px]">
+        <ul className="border-t border-[var(--rule)] bg-[#f5efec] px-5 py-3 text-[12px]">
           {rejections.map((r) => (
             <li key={r.signature} className="py-0.5">
               <span className="font-medium text-[var(--brick)]">Rejected:</span> {r.actor ? partyName(s, r.actor) : "Someone"} tried to approve. {explain(r.error)}{" "}
@@ -174,11 +174,11 @@ function CycleCard({ c, s }: { c: CycleState; s: S }) {
       {c.status === "Approved" && ph === "Ended" && (
         <div className="border-t border-[var(--rule)] px-5 py-4">
           <SignedAction body={{ action: "closeCycle", index: c.index }} label="Close cycle" variant="outline" showSigner={false} />
-          <p className="mt-2 text-[12.5px] text-[var(--ink-soft)]">Anyone can close a cycle after its grace ends. Unspent vouchers lapse and stop being reserved.</p>
+          <p className="mt-2 text-[12px] text-[var(--ink-soft)]">Anyone can close it now. Unspent vouchers return to the vault.</p>
         </div>
       )}
       {closed && (
-        <div className="border-t border-[var(--rule)] px-5 py-3 text-[12.5px] text-[var(--ink-soft)]">
+        <div className="border-t border-[var(--rule)] px-5 py-3 text-[12px] text-[var(--ink-soft)]">
           Closed {dateTime(closed.time)} · <TxLink sig={closed.signature}>Close tx</TxLink>
         </div>
       )}
@@ -212,7 +212,7 @@ function PlanCycleSheet({ s }: { s: S }) {
       </SheetTrigger>
       <SheetContent className="w-full bg-[var(--sheet)] sm:max-w-md">
         <SheetHeader>
-          <SheetTitle className="font-display text-[26px] font-normal">Plan cycle {next}</SheetTitle>
+          <SheetTitle className="text-[20px] font-semibold tracking-[-0.015em]">Plan cycle {next}</SheetTitle>
           <SheetDescription>
             Signed by {PARTY_INFO[actor].name}. The vault must already hold enough free money to pay every active recipient. Finance approves it next.
           </SheetDescription>
@@ -234,18 +234,18 @@ function PlanCycleSheet({ s }: { s: S }) {
           <div className="grid gap-1.5">
             <Label htmlFor="ent">Entitlement per recipient (dUSDC)</Label>
             <Input id="ent" name="entitlement" autoComplete="off" inputMode="decimal" autoFocus value={entitlement} onChange={(e) => setEntitlement(e.target.value)} aria-invalid={!!errors.entitlement} aria-describedby={errors.entitlement ? "ent-err" : undefined} />
-            {errors.entitlement && <p id="ent-err" className="text-[12.5px] text-[var(--brick)]">{errors.entitlement}</p>}
+            {errors.entitlement && <p id="ent-err" className="text-[12px] text-[var(--brick)]">{errors.entitlement}</p>}
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-1.5">
               <Label htmlFor="opens">Opens in (minutes)</Label>
               <Input id="opens" name="opens-in" autoComplete="off" inputMode="numeric" value={opensIn} onChange={(e) => setOpensIn(e.target.value)} aria-invalid={!!errors.opens} aria-describedby={errors.opens ? "opens-err" : undefined} />
-              {errors.opens && <p id="opens-err" className="text-[12.5px] text-[var(--brick)]">{errors.opens}</p>}
+              {errors.opens && <p id="opens-err" className="text-[12px] text-[var(--brick)]">{errors.opens}</p>}
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="len">Length (minutes)</Label>
               <Input id="len" name="length" autoComplete="off" inputMode="numeric" value={length} onChange={(e) => setLength(e.target.value)} aria-invalid={!!errors.length} aria-describedby={errors.length ? "len-err" : undefined} />
-              {errors.length && <p id="len-err" className="text-[12.5px] text-[var(--brick)]">{errors.length}</p>}
+              {errors.length && <p id="len-err" className="text-[12px] text-[var(--brick)]">{errors.length}</p>}
             </div>
           </div>
           <p className="rounded-md bg-[var(--paper)] px-3 py-2.5 text-[13px] text-[var(--ink-soft)]">

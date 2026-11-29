@@ -9,7 +9,7 @@ import { AddressLink, Empty, Status, TxLink } from "@/components/rv/primitives";
 import { CycleGlyph, PassGlyph, StampGlyph, StubGlyph } from "@/components/rv/glyphs";
 import { Cell2, FilterRow, FilterTabs, PageTop, Stat, StatStrip, tbodyRow, theadRow } from "@/components/rv/patterns";
 import { cn } from "@/lib/utils";
-import { dateTime } from "@/components/rv/stub";
+import { dateTime } from "@/lib/time";
 import { useChain } from "@/lib/client/chain";
 import { explain, INSTRUCTION_LABEL, partyKey, partyName } from "@/lib/explain";
 import { formatAmount } from "@/lib/config";
@@ -73,13 +73,13 @@ function Audit({ s }: { s: S }) {
 
   return (
     <div>
-      <PageTop title="Audit log" sub="Every administrative action, read from program events and failed transactions. Nothing here is typed by hand." />
+      <PageTop title="Audit log" sub="Every staff action, read straight from the chain." />
 
       <StatStrip>
-        <Stat icon={StampGlyph} label="Actions on record" value={rows.length} hint="from events and failed transactions" />
+        <Stat icon={StampGlyph} label="Actions on record" value={rows.length} />
         <Stat icon={CycleGlyph} label="Approvals" value={approvals} hint="each by a second person" live={approvals > 0} />
-        <Stat icon={StubGlyph} label="Refused by the program" value={refused} hint="wrong role or same person" onClick={refused ? () => setResult("rejected") : undefined} />
-        <Stat icon={PassGlyph} label="People with keys" value={s.staff.filter((m) => m.party === "admin" || m.active).length} hint="admin plus active roles" />
+        <Stat icon={StubGlyph} label="Rejected" value={refused} hint="wrong role or same person" onClick={refused ? () => setResult("rejected") : undefined} />
+        <Stat icon={PassGlyph} label="People with keys" value={s.staff.filter((m) => m.party === "admin" || m.active).length} />
       </StatStrip>
 
       <Team s={s} />
@@ -93,7 +93,7 @@ function Audit({ s }: { s: S }) {
             items={[
               { value: "all", label: "All", count: byWho.length },
               { value: "ok", label: "Accepted", count: byWho.filter((r) => r.ok).length },
-              { value: "rejected", label: "Refused", count: byWho.filter((r) => !r.ok).length },
+              { value: "rejected", label: "Rejected", count: byWho.filter((r) => !r.ok).length },
             ]}
           />
           <Select value={who} onValueChange={setWho}>
@@ -166,7 +166,7 @@ function Team({ s }: { s: S }) {
     <section>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-[15px] font-semibold">Who holds which key</h2>
-        <p className="text-[12.5px] text-[var(--ink-soft)]">{signingAsAdmin ? "Signing as the admin: you can grant and revoke roles." : "Only the org admin can grant or revoke roles."}</p>
+        <p className="text-[12px] text-[var(--ink-soft)]">{signingAsAdmin ? "Signing as the admin: you can grant and revoke roles." : "Only the org admin can grant or revoke roles."}</p>
       </div>
       <table className="w-full border-separate border-spacing-0 text-left text-[13px]">
         <thead className="hidden md:table-header-group">
@@ -226,7 +226,7 @@ function Team({ s }: { s: S }) {
           ))}
         </tbody>
       </table>
-      <p className="mt-2 text-[12.5px] text-[var(--ink-soft)]">The program enforces distinct keys, not distinct people.</p>
+      <p className="mt-2 text-[12px] text-[var(--ink-soft)]">The program enforces distinct keys, not distinct people.</p>
     </section>
   );
 }

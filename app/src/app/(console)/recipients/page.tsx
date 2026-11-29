@@ -11,7 +11,7 @@ import { CycleGlyph, PassGlyph, StampGlyph, VaultGlyph } from "@/components/rv/g
 import { Cell2, FilterRow, FilterTabs, PageTop, SearchPill, Stat, StatStrip, tbodyRow, theadRow } from "@/components/rv/patterns";
 import { liveCycle } from "@/lib/cycles";
 import { formatAmount } from "@/lib/config";
-import { dateTime } from "@/components/rv/stub";
+import { dateTime } from "@/lib/time";
 import { useChain } from "@/lib/client/chain";
 import { explain, INSTRUCTION_LABEL, partyName } from "@/lib/explain";
 import { PARTY_INFO, RECIPIENTS, type RecipientParty } from "@/lib/parties";
@@ -51,13 +51,13 @@ function Recipients({ s }: { s: S }) {
 
   return (
     <div>
-      <PageTop title="Recipients" sub="Field officers enrol and deactivate. Names stay in the organisation's records; on-chain each person is a key." />
+      <PageTop title="Recipients" sub="Enrolled by field officers. On-chain, each person is only a key." />
 
       <StatStrip>
         <Stat icon={PassGlyph} label="Active" value={count("active")} hint={`${count("unenrolled")} not enrolled yet`} live={count("active") > 0} />
-        <Stat icon={CycleGlyph} label={live ? `Claimed cycle ${live.index}` : "Claimed this cycle"} value={live ? `${claimedLive} / ${s.program.activeRecipients}` : "–"} hint={live ? "one claim per person per cycle" : "no cycle open"} />
-        <Stat icon={VaultGlyph} label="Unspent vouchers" value={formatAmount(unspent)} hint="dUSDC reserved in the vault" />
-        <Stat icon={StampGlyph} label="Inactive" value={count("inactive")} hint="can't claim or spend" onClick={count("inactive") ? () => setFilter("inactive") : undefined} />
+        <Stat icon={CycleGlyph} label={live ? `Claimed cycle ${live.index}` : "Claimed this cycle"} value={live ? `${claimedLive} / ${s.program.activeRecipients}` : "–"} hint={live ? undefined : "no cycle open"} />
+        <Stat icon={VaultGlyph} label="Unspent vouchers" value={formatAmount(unspent)} hint="dUSDC reserved" />
+        <Stat icon={StampGlyph} label="Inactive" value={count("inactive")} onClick={count("inactive") ? () => setFilter("inactive") : undefined} />
       </StatStrip>
 
       <ActingNote need="Field officer" verb="enrol or deactivate recipients" />
@@ -157,7 +157,7 @@ function Recipients({ s }: { s: S }) {
           </tbody>
         </table>
       )}
-      <p className="mt-4 text-[12.5px] text-[var(--ink-soft)]">Pseudonymous but linkable: anyone can follow a wallet&apos;s activity, but no names are stored on-chain.</p>
+      <p className="mt-4 text-[12px] text-[var(--ink-soft)]">Pseudonymous but linkable. No names on-chain.</p>
 
       <Helpdesk s={s} who={open} onClose={() => setOpen(null)} />
     </div>
@@ -192,7 +192,7 @@ function Helpdesk({ s, who, onClose }: { s: S; who: RecipientParty | null; onClo
         {who && (
           <>
             <SheetHeader>
-              <SheetTitle className="font-display text-[28px] font-normal">{PARTY_INFO[who].name}</SheetTitle>
+              <SheetTitle className="text-[20px] font-semibold tracking-[-0.015em]">{PARTY_INFO[who].name}</SheetTitle>
               <SheetDescription>
                 Helpdesk view. Every claim, payment and rejection for this wallet, with the program&apos;s own reason for each rejection.
               </SheetDescription>

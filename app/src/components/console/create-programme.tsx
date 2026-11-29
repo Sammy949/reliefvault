@@ -8,7 +8,8 @@ import { Label } from "@/components/ui/label";
 import { useChain } from "@/lib/client/chain";
 import { predict } from "@/lib/explain";
 import { PARTY_INFO } from "@/lib/parties";
-import { PageHeader, Predict } from "@/components/rv/primitives";
+import { Predict } from "@/components/rv/primitives";
+import { PageTop } from "@/components/rv/patterns";
 import type { ActionBody } from "@/app/api/action/route";
 
 /**
@@ -84,19 +85,16 @@ export function CreateProgramme() {
 
   return (
     <div>
-      <PageHeader
-        title="No programme yet"
-        lede="A programme manager creates a programme. The donor's refund address is fixed at creation and can never change: leftover money can only go back to them."
-      />
+      <PageTop title="No programme yet" sub="A programme manager creates one. The donor's refund address is fixed for good." />
       <div className="grid gap-10 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
         <form
-          className="rounded-md bg-[var(--sheet)] p-6"
+          className="rounded-xl bg-[var(--sheet)] p-6"
           onSubmit={(e) => {
             e.preventDefault();
             act(body);
           }}
         >
-          <h2 className="mb-4 text-[15px] font-semibold">Create a programme</h2>
+          <h2 className="mb-4 text-[16px] font-semibold">Create a programme</h2>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-1.5">
               <Label htmlFor="days">Length (days)</Label>
@@ -113,7 +111,7 @@ export function CreateProgramme() {
           </div>
           <label className="mt-4 flex items-center gap-2 text-[14px]">
             <input type="checkbox" checked={voucher} onChange={(e) => setVoucher(e.target.checked)} className="size-4 accent-[var(--forest)]" />
-            Voucher mode: money stays in the vault until a vendor is paid
+            Voucher mode (money stays in the vault until a vendor is paid)
           </label>
           <Button type="submit" className="mt-5 h-10 w-full" disabled={pending !== null}>
             Create as {PARTY_INFO[actor].name.split(" ")[0]}
@@ -121,9 +119,9 @@ export function CreateProgramme() {
           <Predict text={warn} />
         </form>
         <div>
-          <h2 className="mb-1 text-[15px] font-semibold">Or seed the demo</h2>
+          <h2 className="mb-1 text-[16px] font-semibold">Or seed the demo</h2>
           <p className="mb-4 max-w-[56ch] text-[14px] text-[var(--ink-soft)]">
-            Runs nine real devnet transactions, each signed by the right person, so you can see the controls with data in them.
+            Nine real transactions, each signed by the right person.
           </p>
           <DemoSeeder />
         </div>

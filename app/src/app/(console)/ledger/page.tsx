@@ -6,9 +6,9 @@ import { PageSkeleton, WithProgramme } from "@/components/console/shell";
 import { useQueryParam } from "@/lib/client/use-query-param";
 import { AddressLink, Amount, Empty, Section } from "@/components/rv/primitives";
 import { CounterGlyph, DownloadGlyph, StampGlyph, StubGlyph, VaultGlyph } from "@/components/rv/glyphs";
-import { FilterTabs, PageTop, Stat, StatStrip } from "@/components/rv/patterns";
+import { FilterRow, FilterTabs, PageTop, SearchPill, Stat, StatStrip } from "@/components/rv/patterns";
 import { formatAmount } from "@/lib/config";
-import { Stub, isMoneyEntry } from "@/components/rv/stub";
+import { ActivityTable, isMoneyEntry, toActivity, type Activity } from "@/components/rv/activity";
 import { download, reconciliationCsv, vendorSummary, vendorSummaryCsv } from "@/lib/client/csv";
 import { partyName } from "@/lib/explain";
 import type { AppState, ProgramState } from "@/lib/server/state";
@@ -29,46 +29,50 @@ function Ledger({ s }: { s: S }) {
   const filter = filterParam ?? "all";
   const [cycle, setCycle] = useState<string>("all");
   const money = s.ledger.filter(isMoneyEntry);
-  const entries = money.filter((e) => (filter === "all" ? true : e.kind === filter));
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const entries = money
+    .filter((e) => (filter === "all" ? true : e.kind === filter))
+    .map((e) => toActivity(s, e))
+    .filter((a): a is Activity => a !== null && (!q || a.title.toLowerCase().includes(q)));
   const summary = vendorSummary(s);
-  const allMatch = summary.length > 0 && summary.every((v) => v.match || v.counterCount === 0);
   const counts = { all: money.length, redeemed: money.filter((e) => e.kind === "redeemed").length, rejected: money.filter((e) => e.kind === "rejected").length };
 
   return (
     <div>
-      <PageTop title="Ledger" sub="Every redemption is a voucher stub joined to the payment it triggered. Rejections stay on the record." />
+      <PageTop title="Ledger" sub="Every claim, payment and rejection, with its transaction." />
 
       <StatStrip>
-        <Stat icon={VaultGlyph} label="Paid to vendors" value={formatAmount(s.program.totals.redeemed)} hint="dUSDC, vault to vendor in one step" live={counts.redeemed > 0} />
-        <Stat icon={StubGlyph} label="Redemptions" value={counts.redeemed} hint="each joined to its payment" onClick={counts.redeemed ? () => setFilter("redeemed") : undefined} />
-        <Stat icon={StampGlyph} label="Refused on-chain" value={counts.rejected} hint="kept on the record, never hidden" onClick={counts.rejected ? () => setFilter("rejected") : undefined} />
-        <Stat icon={CounterGlyph} label="Vendors reconciled" value={`${summary.filter((v) => v.match || v.counterCount === 0).length} / ${summary.length}`} hint="events vs on-chain counters" />
+        <Stat icon={VaultGlyph} label="Paid to vendors" value={formatAmount(s.program.totals.redeemed)} hint="dUSDC, vault to vendor" live={counts.redeemed > 0} />
+        <Stat icon={StubGlyph} label="Redemptions" value={counts.redeemed} onClick={counts.redeemed ? () => setFilter("redeemed") : undefined} />
+        <Stat icon={StampGlyph} label="Rejected" value={counts.rejected} onClick={counts.rejected ? () => setFilter("rejected") : undefined} />
+        <Stat icon={CounterGlyph} label="Vendors reconciled" value={`${summary.filter((v) => v.match || v.counterCount === 0).length} / ${summary.length}`} hint="events vs counters" />
       </StatStrip>
 
-      <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid items-start gap-10 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0">
-          <FilterTabs
-            label="Show"
-            value={filter}
-            onChange={setFilter}
-            className="mb-5"
-            items={[
-              { value: "all", label: "Everything", count: counts.all },
-              { value: "redeemed", label: "Redemptions", count: counts.redeemed },
-              { value: "rejected", label: "Refused", count: counts.rejected },
-            ]}
-          />
-          {entries.length === 0 ? (
-            <Empty title={filter === "rejected" ? "No rejected attempts yet" : "Nothing on the record yet"}>
-              {filter === "rejected" ? "Try paying the Corner Shop from the vendor app, or claiming twice." : "Claims, payments and funding will appear here."}
-            </Empty>
-          ) : (
-            <div className="ledger">
-              {entries.map((e) => (
-                <Stub key={`${e.signature}-${e.kind}`} e={e} s={s} />
-              ))}
-            </div>
-          )}
+          <FilterRow>
+            <FilterTabs
+              label="Show"
+              value={filter}
+              onChange={setFilter}
+              items={[
+                { value: "all", label: "Everything", count: counts.all },
+                { value: "redeemed", label: "Payments", count: counts.redeemed },
+                { value: "rejected", label: "Rejected", count: counts.rejected },
+              ]}
+            />
+            <SearchPill value={query} onChange={setQuery} label="Search the ledger by name" placeholder="Search by name…" className="sm:w-56" />
+          </FilterRow>
+          <div className="mt-6">
+            {entries.length === 0 ? (
+              <Empty title={q ? "Nothing matches" : filter === "rejected" ? "No rejections yet" : "Nothing on the record yet"}>
+                {q ? "Try another name." : filter === "rejected" ? "Try paying the Corner Shop from the vendor app." : "Claims, payments and deposits show here."}
+              </Empty>
+            ) : (
+              <ActivityTable rows={entries} />
+            )}
+          </div>
         </div>
 
         <aside className="grid content-start gap-10">
@@ -84,16 +88,14 @@ function Ledger({ s }: { s: S }) {
                         <span className="font-medium">{v.vendor}</span>
                         <Amount raw={v.counter} className="text-[14px]" />
                       </div>
-                      <p className={`mt-0.5 text-[12.5px] ${v.match ? "text-[var(--forest)]" : "text-[var(--ink-soft)]"}`}>
+                      <p className={`mt-0.5 text-[12px] ${v.match ? "text-[var(--forest)]" : "text-[var(--ink-soft)]"}`}>
                         {v.counterCount} redemption{v.counterCount === 1 ? "" : "s"} ·{" "}
                         {v.counterCount === 0 ? "nothing to reconcile" : v.match ? "events match the on-chain counter" : "older events beyond this page"}
                       </p>
                     </li>
                   ))}
                 </ul>
-                <p className="mt-2 text-[12.5px] text-[var(--ink-soft)]">
-                  {allMatch ? "Every vendor's payments sum to the counter the program keeps." : "Counters are kept by the program on each vendor account."}
-                </p>
+
               </>
             )}
           </Section>
@@ -136,14 +138,14 @@ function Ledger({ s }: { s: S }) {
                     >
                       <span className="min-w-0">
                         <span className="block font-medium">{f.name} <span className="font-normal text-[var(--ink-soft)]">· CSV</span></span>
-                        <span className="block text-[12.5px] text-[var(--ink-soft)]">{f.detail}</span>
+                        <span className="block text-[12px] text-[var(--ink-soft)]">{f.detail}</span>
                       </span>
                       <DownloadGlyph className="size-4 flex-none text-[var(--ink-soft)] transition-colors group-hover:text-[var(--forest)]" aria-hidden="true" />
                     </button>
                   </li>
                 ))}
               </ul>
-              <p className="text-[12.5px] text-[var(--ink-soft)]">
+              <p className="text-[12px] text-[var(--ink-soft)]">
                 Recipients appear as a salted hash, never a name.
               </p>
             </div>
