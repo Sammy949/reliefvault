@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Logo } from "@/components/rv/logo";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { formatAmount, TOKEN_DECIMALS, TOKEN_SYMBOL } from "@/lib/config";
 import { AddressLink, Status } from "@/components/rv/primitives";
@@ -18,12 +19,11 @@ export function ProgrammeView() {
   return (
     <div className="mx-auto w-full max-w-[960px] px-4 py-6 md:px-8 md:py-10">
       <header className="mb-8">
-        <Link href="/" className="font-display text-[30px] leading-none">
-          ReliefVault
+        <Link href="/" aria-label="ReliefVault console" className="inline-block rounded-lg">
+          <Logo />
         </Link>
-        <p className="mt-3 max-w-[62ch] text-[15px] leading-relaxed text-[var(--ink)]">
-          The public record of a voucher aid programme on Solana devnet: how much was funded, issued to recipients and paid to vendors, cycle by cycle. Every figure is read from the chain.
-        </p>
+        <h1 className="mt-6 text-[22px] leading-tight font-semibold tracking-[-0.01em]">Public programme record</h1>
+        <p className="mt-1 max-w-[62ch] text-[14px] text-[var(--ink-soft)]">Funded, issued and paid, cycle by cycle. Every figure is read from the chain.</p>
         <p className="mt-1 max-w-[62ch] text-[13px] text-[var(--ink-soft)]">Totals only. Pseudonymous but linkable; no personal data is on-chain.</p>
       </header>
       <Gate>{(s) => <Body s={s} />}</Gate>
@@ -58,20 +58,20 @@ function Body({ s }: { s: Live }) {
           {money.map(([label, raw, note]) => (
             <div key={label} className="bg-[var(--sheet)] px-4 py-4">
               <dt className="text-[13px] text-[var(--ink-soft)]">{label}</dt>
-              <dd className="mt-1 font-display text-[30px] leading-tight tabular-nums">
+              <dd className="mt-1 text-[20px] font-semibold tracking-[-0.015em] leading-tight tabular-nums">
                 {formatAmount(raw)} <span className="font-sans text-[13px] text-[var(--ink-soft)]">{TOKEN_SYMBOL}</span>
               </dd>
-              {note && <dd className="text-[12.5px] text-[var(--ink-faint)]">{note}</dd>}
+              {note && <dd className="text-[12px] text-[var(--ink-faint)]">{note}</dd>}
             </div>
           ))}
           <div className="bg-[var(--sheet)] px-4 py-4">
             <dt className="text-[13px] text-[var(--ink-soft)]">Approved vendors</dt>
-            <dd className="mt-1 font-display text-[30px] leading-tight tabular-nums">{approvedVendors}</dd>
+            <dd className="mt-1 text-[20px] font-semibold tracking-[-0.015em] leading-tight tabular-nums">{approvedVendors}</dd>
           </div>
           <div className="bg-[var(--sheet)] px-4 py-4">
             <dt className="text-[13px] text-[var(--ink-soft)]">Active recipients</dt>
-            <dd className="mt-1 font-display text-[30px] leading-tight tabular-nums">{p.activeRecipients}</dd>
-            <dd className="text-[12.5px] text-[var(--ink-faint)]">Count only</dd>
+            <dd className="mt-1 text-[20px] font-semibold tracking-[-0.015em] leading-tight tabular-nums">{p.activeRecipients}</dd>
+            <dd className="text-[12px] text-[var(--ink-faint)]">Count only</dd>
           </div>
         </dl>
       </section>

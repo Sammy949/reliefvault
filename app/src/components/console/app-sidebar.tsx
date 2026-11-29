@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { usePathname } from "next/navigation";
 import {
   Sidebar,
@@ -40,8 +41,9 @@ import {
   VaultGlyph,
 } from "@/components/rv/glyphs";
 import { Arrow } from "@/components/rv/primitives";
+import { LogoMark } from "@/components/rv/logo";
+import { SidebarSimple } from "@phosphor-icons/react";
 import { useChain } from "@/lib/client/chain";
-import { liveCycle } from "@/lib/cycles";
 import { PARTY_INFO, STAFF, type Staff } from "@/lib/parties";
 import { TOKEN_SYMBOL } from "@/lib/config";
 import { usePendingFor } from "./pending";
@@ -78,12 +80,16 @@ function roleLine(s: ReturnType<typeof useChain>["state"], who: Staff) {
   return st.active ? st.role : `${st.role}, revoked`;
 }
 
-function NavGroup({ label, items }: { label: string; items: NavItem[] }) {
+function NavGroup({ label, items, collapsible = false }: { label: string; items: NavItem[]; collapsible?: boolean }) {
   const pathname = usePathname();
   const pending = usePendingFor();
-  return (
-    <SidebarGroup>
-      <SidebarGroupLabel className="text-[11px] font-medium tracking-[0.04em] text-[var(--sidebar-foreground)]/55">{label}</SidebarGroupLabel>
+  const here = items.some((n) => {
+    const root = n.href.split("/").slice(0, 2).join("/");
+    return pathname === root || pathname.startsWith(`${root}/`);
+  });
+  const [open, setOpen] = useState(false);
+  const shown = !collapsible || open || here;
+  const list = (
       <SidebarGroupContent>
         <SidebarMenu className="gap-0.5">
           {items.map((n) => {
@@ -114,6 +120,31 @@ function NavGroup({ label, items }: { label: string; items: NavItem[] }) {
           })}
         </SidebarMenu>
       </SidebarGroupContent>
+  );
+  if (!collapsible) {
+    return (
+      <SidebarGroup>
+        <SidebarGroupLabel className="text-[11px] font-medium tracking-[0.04em] text-[var(--sidebar-foreground)]/55">{label}</SidebarGroupLabel>
+        {list}
+      </SidebarGroup>
+    );
+  }
+  return (
+    <SidebarGroup>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={shown}
+        disabled={here}
+        className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-[11px] font-medium tracking-[0.04em] text-[var(--sidebar-foreground)]/55 outline-none hover:text-[var(--sidebar-foreground)] focus-visible:ring-2 focus-visible:ring-[var(--sidebar-ring)] disabled:cursor-default group-data-[collapsible=icon]:hidden"
+      >
+        {label}
+        <svg viewBox="0 0 16 16" className={`size-3.5 transition-transform duration-150 ${shown ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4.5 6.5 8 10l3.5-3.5" />
+        </svg>
+      </button>
+      {/* In the icon rail the group is always shown, so its icons stay reachable. */}
+      <div className={shown ? "" : "hidden group-data-[collapsible=icon]:block"}>{list}</div>
     </SidebarGroup>
   );
 }
@@ -122,59 +153,51 @@ export function AppSidebar() {
   const { state, actor, setActor } = useChain();
   const pending = usePendingFor();
   const waiting = pending.cycles + pending.vendors;
-  const { state: open } = useSidebar();
-  const p = state?.program;
-  const live = state && p ? liveCycle(state.cycles, p, state.now) : undefined;
+  const { state: open, toggleSidebar } = useSidebar();
 
   return (
     <Sidebar collapsible="icon" className="border-r-0">
-      <SidebarHeader className="gap-4 px-4 pt-5 pb-2">
-        <Link
-          href="/"
-          translate="no"
-          className="flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-[var(--sidebar-ring)] group-data-[collapsible=icon]:justify-center"
-        >
-          <span className="grid size-8 flex-none place-items-center rounded-lg bg-[#f3f6f0] text-[var(--ink)]">
-            <VaultGlyph className="size-[18px]" />
-          </span>
-          <span className="min-w-0 group-data-[collapsible=icon]:hidden">
-            <span className="block font-display text-[21px] leading-none text-[#f3f6f0]">ReliefVault</span>
-            <span className="mt-1 block text-[11.5px] text-[var(--sidebar-foreground)]/65">Voucher aid · Solana devnet</span>
-          </span>
-        </Link>
-
-        {/* The programme card: whose money this is and where the cycle stands. */}
-        <div className="rounded-xl bg-[var(--sidebar-accent)]/60 px-3 py-2.5 group-data-[collapsible=icon]:hidden">
-          <p className="truncate text-[13.5px] font-medium text-[#f3f6f0]">Relief NGO</p>
-          <p className="mt-0.5 truncate text-[12px] text-[var(--sidebar-foreground)]/70">
-            {!state
-              ? "Reading devnet…"
-              : !p
-                ? "Voucher programme · not created yet"
-                : p.closed
-                  ? "Closed"
-                  : live
-                    ? `Voucher programme · cycle ${live.index} open`
-                    : `Voucher programme · no cycle open`}
-          </p>
+      <SidebarHeader className="px-3 pt-4 pb-3 group-data-[collapsible=icon]:px-2">
+        <div className="flex items-center justify-between gap-2 group-data-[collapsible=icon]:flex-col">
+          <Link
+            href="/"
+            translate="no"
+            aria-label="ReliefVault overview"
+            className="flex min-w-0 items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[var(--sidebar-ring)]"
+          >
+            <LogoMark />
+            <span className="min-w-0 group-data-[collapsible=icon]:hidden">
+              <span className="block text-[15px] leading-tight font-semibold tracking-[-0.02em] text-[#f3f6f0]">ReliefVault</span>
+              <span className="block text-[12px] leading-tight text-[var(--sidebar-foreground)]/60">Voucher aid on Solana</span>
+            </span>
+          </Link>
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label={open === "expanded" ? "Collapse sidebar" : "Expand sidebar"}
+            title={open === "expanded" ? "Collapse (Ctrl B)" : "Expand (Ctrl B)"}
+            className="grid size-8 flex-none place-items-center rounded-lg text-[var(--sidebar-foreground)]/60 outline-none transition-colors hover:bg-[var(--sidebar-accent)] hover:text-[#f3f6f0] focus-visible:ring-2 focus-visible:ring-[var(--sidebar-ring)]"
+          >
+            <SidebarSimple className="size-[18px]" aria-hidden="true" />
+          </button>
         </div>
       </SidebarHeader>
 
-      <SidebarContent className="px-1">
+      <SidebarContent className="px-1 group-data-[collapsible=icon]:px-0">
         <NavGroup label="Console" items={CONSOLE} />
-        <NavGroup label="At the counter" items={COUNTER} />
+        <NavGroup label="At the counter" items={COUNTER} collapsible />
       </SidebarContent>
 
-      <SidebarFooter className="gap-2 px-3 pb-4">
+      <SidebarFooter className="gap-2 px-3 pb-4 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-2">
         {open === "expanded" && (
-          <div className="rounded-xl bg-[linear-gradient(160deg,#2e5a44,#1d3a2c)] p-3.5 text-[12.5px] leading-snug text-[#e6efe2]">
-            <p className="font-medium text-[#f3f6f0]">This is a devnet demo</p>
-            <p className="mt-1 text-[#e6efe2]/80">Test {TOKEN_SYMBOL}, not USDC. Demo keys are held by this server; a sponsor pays every fee.</p>
+          <div className="rounded-xl bg-[linear-gradient(160deg,#2e5a44,#1d3a2c)] p-3.5 text-[12px] leading-snug text-[#e6efe2]">
+            <p className="font-medium text-[#f3f6f0]">Devnet demo</p>
+            <p className="mt-1 text-[#e6efe2]/80">Test {TOKEN_SYMBOL}. Keys held by this server; fees sponsored.</p>
             <Link
               href="/vendor"
               className="mt-3 flex h-9 items-center justify-between rounded-full bg-[#f3f6f0] pr-1.5 pl-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:bg-white"
             >
-              Open the vendor app
+              Open vendor app
               <span className="grid size-6 place-items-center rounded-full bg-[var(--ink)] text-[#f3f6f0]">
                 <Arrow />
               </span>
@@ -182,21 +205,21 @@ export function AppSidebar() {
           </div>
         )}
 
-        <div className="flex items-stretch gap-2">
+        <div className="flex items-stretch gap-2 group-data-[collapsible=icon]:justify-center">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl bg-[var(--sidebar-accent)]/60 px-2.5 py-2 text-left outline-none transition-colors hover:bg-[var(--sidebar-accent)] focus-visible:ring-2 focus-visible:ring-[var(--sidebar-ring)] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-1">
+              <button className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl bg-[var(--sidebar-accent)]/60 px-2.5 py-2 text-left outline-none transition-colors hover:bg-[var(--sidebar-accent)] focus-visible:ring-2 focus-visible:ring-[var(--sidebar-ring)] group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0">
                 <span className="grid size-8 flex-none place-items-center rounded-full bg-[#8fae95] text-[12px] font-semibold text-[var(--ink)]">{initials(PARTY_INFO[actor].name)}</span>
                 <span className="grid min-w-0 flex-1 leading-tight group-data-[collapsible=icon]:hidden">
-                  <span className="truncate text-[13.5px] font-medium text-[#f3f6f0]">{PARTY_INFO[actor].name}</span>
-                  <span className="truncate text-[11.5px] text-[var(--sidebar-foreground)]/70">{roleLine(state, actor)}</span>
+                  <span className="truncate text-[13px] font-medium text-[#f3f6f0]">{PARTY_INFO[actor].name}</span>
+                  <span className="truncate text-[12px] text-[var(--sidebar-foreground)]/70">{roleLine(state, actor)}</span>
                 </span>
                 <SwapGlyph className="size-4 flex-none text-[var(--sidebar-foreground)]/60 group-data-[collapsible=icon]:hidden" />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent side="top" align="start" className="w-72">
               <DropdownMenuLabel className="text-[12px] font-normal text-[var(--ink-soft)]">
-                Each person signs with their own key. The program checks the role; the console only explains it.
+                Each person signs with their own key.
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
