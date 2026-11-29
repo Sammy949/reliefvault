@@ -17,6 +17,8 @@
   --forest-tint: #d3e2d6;
   --brick: #8b3a2f;
   --brick-tint: #ecd9d3;
+  /* Time pressure only (a cycle in its grace window). Desaturated, tonal. */
+  --ochre: #7a5a12;
   --rule: rgba(21, 32, 26, 0.12);
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -69,6 +71,7 @@
   --color-ink-faint: var(--ink-faint);
   --color-forest: var(--forest);
   --color-brick: var(--brick);
+  --color-ochre: var(--ochre);
   --color-rule: var(--rule);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -114,6 +117,23 @@
   }
   html {
     -webkit-text-size-adjust: 100%;
+    /* Browser surfaces belong to the palette too. */
+    accent-color: var(--forest);
+    caret-color: var(--forest);
+    scrollbar-color: #b9c5b3 transparent;
+    -webkit-tap-highlight-color: rgba(46, 90, 68, 0.12);
+    touch-action: manipulation;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  [role="dialog"] {
+    overscroll-behavior: contain;
   }
   body {
     min-height: 100dvh;
@@ -180,6 +200,14 @@
 .stub.plain::after { display: none; }
 .stub.plain .stub-who { white-space: normal; }
 
+/* The vault slip: the same stub, a narrower stub half. No print-in: it is
+   the page's resting object, not a new row. */
+.stub.vault-slip { --seam: 40%; animation: none; }
+
+/* A status that just changed is stamped onto the record. */
+.status-stamp { animation: stamp 240ms cubic-bezier(.2, .9, .3, 1.4); transform-origin: center; }
+@keyframes stamp { from { transform: scale(1.9); opacity: .4; } to { transform: none; opacity: 1; } }
+
 @keyframes print { from { transform: translateY(-6px); } to { transform: none; } }
 
 @media (max-width: 640px) {
@@ -202,10 +230,35 @@
   }
   .stub-half + .stub-half { padding-left: 18px; }
   .stub.plain { -webkit-mask: none; mask: none; }
+  /* Stacked halves of unequal height: draw the seam on the counterfoil's edge. */
+  .stub.vault-slip { -webkit-mask: none; mask: none; }
+  .stub.vault-slip::after { display: none; }
+  .stub.vault-slip .stub-half + .stub-half {
+    background: radial-gradient(circle, var(--ink-faint) 1.1px, transparent 1.4px) left top / 7px 3px repeat-x;
+    padding-left: 24px !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stub { animation: none; }
+  .stub, .status-stamp { animation: none; }
+}
+
+/* Skip link: hidden until focused. */
+.skip-link {
+  position: fixed;
+  left: 12px;
+  top: 8px;
+  z-index: 60;
+  transform: translateY(-160%);
+  background: var(--ink);
+  color: var(--sheet);
+  padding: 8px 14px;
+  border-radius: var(--radius);
+  font-weight: 600;
+  transition: transform 150ms ease-out;
+}
+.skip-link:focus-visible {
+  transform: none;
 }
 
 @media print {

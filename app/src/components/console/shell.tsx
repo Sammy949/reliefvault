@@ -15,6 +15,9 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
   const { state, error, refresh } = useChain();
   return (
     <SidebarProvider>
+      <a href="#main" className="skip-link">
+        Skip to content
+      </a>
       <AppSidebar />
       <CommandMenu />
       <SidebarInset className="bg-transparent">
@@ -44,7 +47,9 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
             </button>
           </div>
         )}
-        <div className="mx-auto w-full max-w-[1180px] px-4 pt-8 pb-24 md:px-8">{children}</div>
+        <div id="main" tabIndex={-1} className="mx-auto w-full max-w-[1180px] px-4 pt-8 pb-24 outline-none md:px-8">
+          {children}
+        </div>
       </SidebarInset>
     </SidebarProvider>
   );
@@ -60,14 +65,24 @@ export function WithProgramme({ children }: { children: (s: AppState & { program
 
 export function PageSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Reading the programme from devnet">
-      <Skeleton className="h-9 w-64 bg-[var(--paper-deep)]" />
-      <Skeleton className="mt-3 h-4 w-96 max-w-full bg-[var(--paper-deep)]" />
-      <div className="mt-10 grid gap-3">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-16 w-full bg-[var(--paper-deep)]" />
+    <div aria-busy="true" aria-label="Reading the programme from devnet…">
+      <Skeleton className="h-9 w-56 bg-[var(--paper-deep)]" />
+      <Skeleton className="mt-3 h-4 w-[28rem] max-w-full bg-[var(--paper-deep)]" />
+      <div className="mt-10 overflow-hidden rounded-md bg-[var(--sheet)]">
+        <div className="flex gap-6 border-b border-[var(--rule)] px-5 py-3">
+          {[24, 16, 20, 14, 18].map((w, i) => (
+            <Skeleton key={i} className="h-3 bg-[var(--paper-deep)]" style={{ width: `${w}%` }} />
+          ))}
+        </div>
+        {[0, 1, 2, 3, 4].map((r) => (
+          <div key={r} className="flex items-center gap-6 border-b border-[var(--rule)] px-5 py-4 last:border-0">
+            {[24, 16, 20, 14, 18].map((w, i) => (
+              <Skeleton key={i} className="h-3.5 bg-[var(--paper-deep)]" style={{ width: `${w - (r % 2) * 3}%` }} />
+            ))}
+          </div>
         ))}
       </div>
+      <p className="sr-only">Reading the programme from devnet…</p>
     </div>
   );
 }

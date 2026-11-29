@@ -100,15 +100,15 @@ export function CreateProgramme() {
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-1.5">
               <Label htmlFor="days">Length (days)</Label>
-              <Input id="days" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} />
+              <Input id="days" name="days" autoComplete="off" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} />
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="grace">Grace after each cycle (min)</Label>
-              <Input id="grace" inputMode="numeric" value={grace} onChange={(e) => setGrace(e.target.value)} />
+              <Input id="grace" name="grace" autoComplete="off" inputMode="numeric" value={grace} onChange={(e) => setGrace(e.target.value)} />
             </div>
             <div className="col-span-2 grid gap-1.5">
               <Label htmlFor="fund">Donor&apos;s opening deposit (dUSDC)</Label>
-              <Input id="fund" inputMode="decimal" value={fund} onChange={(e) => setFund(e.target.value)} />
+              <Input id="fund" name="opening-deposit" autoComplete="off" inputMode="decimal" value={fund} onChange={(e) => setFund(e.target.value)} />
             </div>
           </div>
           <label className="mt-4 flex items-center gap-2 text-[14px]">

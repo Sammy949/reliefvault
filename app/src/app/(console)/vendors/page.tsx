@@ -30,7 +30,7 @@ function Vendors({ s }: { s: S }) {
     <div>
       <PageHeader
         title="Vendors"
-        lede="A programme manager proposes a vendor; a second person in Finance approves it. Only approved vendors can be paid. Revoking is immediate and final."
+        lede="Proposed by a programme manager, approved by a second person in Finance. Only approved vendors can be paid."
       />
 
       {s.vendors.length === 0 ? (
@@ -100,7 +100,7 @@ function VendorRow({ v, s, actor }: { v: VendorState; s: S; actor: ReturnType<ty
 
   return (
     <Fragment>
-      <TableRow className="align-top hover:bg-transparent">
+      <TableRow className="align-top transition-colors duration-100 hover:bg-[var(--paper)]/45">
         <TableCell className="py-4 pl-5">
           <p className="font-medium">{PARTY_INFO[v.party].name}</p>
           <AddressLink address={v.wallet} />

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { WithProgramme } from "@/components/console/shell";
+import { PageSkeleton, WithProgramme } from "@/components/console/shell";
+import { useQueryParam } from "@/lib/client/use-query-param";
 import { ActingNote, SignedAction } from "@/components/console/signed-action";
 import { AddressLink, Amount, PageHeader, Status, TxLink } from "@/components/rv/primitives";
 import { dateTime } from "@/components/rv/stub";
@@ -17,13 +18,18 @@ import type { AppState, LedgerEntry, ProgramState } from "@/lib/server/state";
 type S = AppState & { program: ProgramState };
 
 export default function RecipientsPage() {
-  return <WithProgramme>{(s) => <Recipients s={s} />}</WithProgramme>;
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <WithProgramme>{(s) => <Recipients s={s} />}</WithProgramme>
+    </Suspense>
+  );
 }
 
 function Recipients({ s }: { s: S }) {
   const { actor } = useChain();
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState<RecipientParty | null>(null);
+  // The helpdesk panel is in the URL, so a support link can open one person directly.
+  const [open, setOpen] = useQueryParam<RecipientParty>("r", RECIPIENTS, null);
   const q = query.trim().toLowerCase();
   const rows = RECIPIENTS.filter((r) => !q || PARTY_INFO[r].name.toLowerCase().includes(q) || s.parties[r].address.toLowerCase().includes(q));
 
@@ -31,11 +37,14 @@ function Recipients({ s }: { s: S }) {
     <div>
       <PageHeader
         title="Recipients"
-        lede="Field officers enrol and deactivate recipients. On-chain each person is a pseudonymous key; names live only in the organisation's own records."
+        lede="Field officers enrol and deactivate. On-chain each person is a pseudonymous key; names stay in the organisation's records."
       >
         <Input
           type="search"
-          placeholder="Find by name or wallet"
+          name="recipient-search"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="Find by name or wallet…"
           aria-label="Find a recipient by name or wallet"
           value={query}
           onChange={(e) => setQuery(e.target.value)}

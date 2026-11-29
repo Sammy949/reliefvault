@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { explorerAddress, explorerTx, formatAmount, TOKEN_SYMBOL } from "@/lib/config";
 
@@ -28,7 +30,7 @@ export function TxLink({ sig, children = "Tx", className }: { sig: string; child
 
 export function AddressLink({ address, children, className }: { address: string; children?: ReactNode; className?: string }) {
   return (
-    <a href={explorerAddress(address)} target="_blank" rel="noreferrer" className={cn("inline-flex items-center gap-1 font-mono text-[0.8em] text-[var(--ink-soft)] hover:text-[var(--ink)]", className)}>
+    <a href={explorerAddress(address)} target="_blank" rel="noreferrer" translate="no" className={cn("inline-flex items-center gap-1 font-mono text-[0.8em] text-[var(--ink-soft)] hover:text-[var(--ink)]", className)}>
       {children ?? `${address.slice(0, 4)}…${address.slice(-4)}`}
       <Arrow />
     </a>
@@ -53,7 +55,7 @@ const STATUS_STYLE: Record<StatusWord, { glyph: ReactNode; tone: string }> = {
   Approved: { glyph: <circle cx="5" cy="5" r="3.6" fill="currentColor" />, tone: "text-[var(--forest)]" },
   Active: { glyph: <circle cx="5" cy="5" r="3.6" fill="currentColor" />, tone: "text-[var(--forest)]" },
   Open: { glyph: <circle cx="5" cy="5" r="3.6" fill="currentColor" />, tone: "text-[var(--forest)]" },
-  "In grace": { glyph: <path d="M5 1.4a3.6 3.6 0 1 0 0 7.2Z" fill="currentColor" />, tone: "text-[var(--forest)]" },
+  "In grace": { glyph: <path d="M5 1.4a3.6 3.6 0 1 0 0 7.2Z" fill="currentColor" />, tone: "text-[var(--ochre)]" },
   Accepted: { glyph: <path d="M2 5.2 4.1 7.3 8 2.9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />, tone: "text-[var(--ink-soft)]" },
   Redeemed: { glyph: <path d="M2 5.2 4.1 7.3 8 2.9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />, tone: "text-[var(--forest)]" },
   Closed: { glyph: <rect x="1.8" y="1.8" width="6.4" height="6.4" rx="1" fill="currentColor" />, tone: "text-[var(--ink-faint)]" },
@@ -65,9 +67,19 @@ const STATUS_STYLE: Record<StatusWord, { glyph: ReactNode; tone: string }> = {
 /** Status as glyph + word in its tone. Never a filled pill. */
 export function Status({ word, className }: { word: StatusWord; className?: string }) {
   const s = STATUS_STYLE[word];
+  // Stamp the glyph once when the status changes in front of you (Planned →
+  // Approved), never on first paint.
+  const prev = useRef(word);
+  const [stamp, setStamp] = useState(0);
+  useEffect(() => {
+    if (prev.current === word) return;
+    prev.current = word;
+    const id = requestAnimationFrame(() => setStamp((n) => n + 1));
+    return () => cancelAnimationFrame(id);
+  }, [word]);
   return (
     <span className={cn("inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap", s.tone, className)}>
-      <svg viewBox="0 0 10 10" className="size-2.5 flex-none" aria-hidden="true">
+      <svg key={stamp} viewBox="0 0 10 10" className={cn("size-2.5 flex-none", stamp > 0 && "status-stamp")} aria-hidden="true">
         {s.glyph}
       </svg>
       {word}

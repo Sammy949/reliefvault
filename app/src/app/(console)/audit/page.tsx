@@ -120,7 +120,7 @@ function Audit({ s }: { s: S }) {
                 {shown.map((r) => {
                   const k = partyKey(s, r.actor);
                   return (
-                    <TableRow key={r.key} className={r.ok ? "hover:bg-transparent" : "bg-[#f5efec] hover:bg-[#f5efec]"}>
+                    <TableRow key={r.key} className={r.ok ? "transition-colors duration-100 hover:bg-[var(--paper)]/45" : "bg-[#f5efec] hover:bg-[#f1e8e4]"}>
                       <TableCell className="py-3 pl-5 text-[13px] tabular-nums text-[var(--ink-soft)]">{dateTime(r.time)}</TableCell>
                       <TableCell className="py-3">
                         {r.actor ? (
@@ -172,7 +172,7 @@ function Team({ s }: { s: S }) {
           </TableHeader>
           <TableBody>
             {s.staff.map((m) => (
-              <TableRow key={m.party} className="hover:bg-transparent">
+              <TableRow key={m.party} className="transition-colors duration-100 hover:bg-[var(--paper)]/45">
                 <TableCell className="py-3 pl-5 font-medium">{PARTY_INFO[m.party].name}</TableCell>
                 <TableCell className="py-3">
                   <AddressLink address={m.address} />
